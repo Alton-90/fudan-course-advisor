@@ -1,0 +1,6 @@
+{
+  "authorization": "在此填入浏览器 F12 -> Network 中请求头的 Authorization JWT Token",
+  "cookie": "在此填入浏览器 F12 -> Network 中请求头的 Cookie 字符串",
+  "studentId": 0,
+  "turnId": 0
+}

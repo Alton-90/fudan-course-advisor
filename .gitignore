@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# 个人鉴权凭据（严禁提交）
+config/xk_auth.json
+config/raw_payload.txt
+*.token
+*.cookie
+.env
+
+# 个人学业数据与校内评教数据（严禁提交）
+data/private/
+2plusX_audit.csv
+completed_courses.csv
+fudan_ce_*.csv
+fudan_ce_*.json
+fudan_xk_major_plan.csv
+fudan_xk_selected_lessons.json
+fudan_xk_*_open_courses.json
+missing_courses_*.csv
+output/
+
+# 系统与编辑器文件
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

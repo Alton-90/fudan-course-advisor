@@ -1,0 +1,116 @@
+# Fudan Course Advisor（复旦大学 2+X 选课与评教数据驱动工具箱）
+
+一套打通 **复旦教学质量管理平台（`ce.fudan.edu.cn`）**、**复旦选课系统（`xk.fudan.edu.cn`）** 与 **教务系统「2+X 方案审核」** 的本地命令行工具集。
+
+帮助复旦本科生在 **1 分钟内**完成：
+1. 高速并发拉取近多学期全校评教分数与评价人数；
+2. 高速拉取本学期全校开放教学班与个人培养方案；
+3. 自动解析 2+X 毕业审核表，扣除已修与在读学分，精准定位真实缺口；
+4. 按「同课号+同教师 / 同课名+同教师」两级匹配（兼容复旦新旧课号），一键筛出本学期**可选且近两学期评教 ≥ 90 分**的缺失课程清单。
+
+---
+
+## 工作流架构
+
+```mermaid
+flowchart LR
+    A["评教数据采集 - ce.fudan.edu.cn"] --> D["缺口核对与高分筛选"]
+    B["开放课表与培养方案 - xk.fudan.edu.cn"] --> D
+    C["2+X 方案审核导出 - ehall / fdjwgl"] --> D
+    D --> E["输出高分缺失课程清单 CSV"]
+```
+
+---
+
+## 目录结构
+
+```text
+fudan-course-advisor/
+├── config/
+│   └── xk_auth.example.json                           # 选课系统鉴权配置模板（切勿提交真实凭据）
+├── data/
+│   └── public/
+│       └── fudan_2026_2027_2_open_courses_public.csv  # 2026-2027-2 全校公开课表（已脱敏，3646 个教学班）
+├── scripts/
+│   ├── download_fudan_ce.py                           # 评教平台 AES-ECB 接口并发抓取
+│   ├── download_fudan_xk.py                           # 选课系统开放课程与培养方案抓取
+│   ├── export_2plusX_audit.js                         # 浏览器控制台一键导出 2+X 方案审核表
+│   └── match_missing_courses.py                       # 全校任意专业通用：缺口解析 + 评教交叉匹配
+├── requirements.txt
+├── LICENSE
+├── .gitignore
+└── README.md
+```
+
+---
+
+## 快速开始
+
+### 0. 安装依赖
+
+需要 Python 3.10+：
+
+```bash
+pip install -r requirements.txt
+```
+
+### 1. 下载评教数据（`ce.fudan.edu.cn`）
+
+1. 在浏览器登录 `https://ce.fudan.edu.cn`，进入「全校期末评教结果」，勾选需要拉取的学期。
+2. 按 `F12` → **Network（网络）** → 过滤 `GetEvaluationResultClassTeacherListAsync`，点击一次查询或翻页。
+3. 右键该请求 → **Copy as cURL (bash)**，将其中的 `--data-raw '...'` 密文保存到本地 `config/raw_payload.txt`（该文件已被 `.gitignore` 忽略）。
+4. 运行并发下载脚本：
+
+```bash
+python scripts/download_fudan_ce.py --raw-file config/raw_payload.txt --page-size 1000 --workers 6 --out-dir data/private
+```
+
+> **技术说明**：脚本自动解析前端固定的 `AES-ECB (PKCS7 + 8字节盐)` 加密协议，并发拉取全部页码。另针对 2025-2026-1/2 学期平台将评价人数记在 `AnsweredCount` / `ValidAnswerCount` 而 `AnsweredPersonNum` 为 0 的情况，匹配脚本已自动兼容。
+
+### 2. 下载本学期开放课程与个人培养方案（`xk.fudan.edu.cn`）
+
+1. 复制 `config/xk_auth.example.json` 为 `config/xk_auth.json`（已被 `.gitignore` 忽略）。
+2. 打开选课页面，地址栏格式为 `https://xk.fudan.edu.cn/course-selection/#/course-select/{studentId}/turn/{turnId}/select`，可直接读出 `studentId` 和 `turnId`；再按 `F12` → **Network** → **Fetch/XHR**，从任意接口请求头复制 `Authorization` 和 `Cookie` 填入 `config/xk_auth.json`。
+3. 运行下载脚本：
+
+```bash
+python scripts/download_fudan_xk.py --auth-file config/xk_auth.json --semester-tag 2026_2027_2 --out-dir data/private
+```
+
+如需同时导出不含个人选课/培养方案标记的脱敏全校公开课表，可追加 `--export-public data/public/open_courses_public.csv`。
+
+### 3. 导出「2+X 方案审核 / 培养方案完成情况」表格
+
+1. 打开复旦网上办事服务大厅 `https://ehall.fudan.edu.cn` → 搜索 **「培养方案」** → 点击 **「培养方案完成情况」** 进入「2+X 方案审核 / 学生方案修读情况」页面（对应教务系统页面 `https://fdjwgl.fudan.edu.cn/student/for-std/program-completion-preview/new-info/{studentId}`），确认各折叠模块已展开。
+2. 按 `F12` → **Console（控制台）**（如提示禁止粘贴，先输入 `allow pasting` 回车）。
+3. 复制粘贴 [scripts/export_2plusX_audit.js](scripts/export_2plusX_audit.js) 中的代码回车，浏览器自动下载 `2plusX_audit.csv`，将其放入 `data/private/2plusX_audit.csv`。
+
+### 4. 自动核对毕业缺口并筛选高分课程（全校任意专业通用）
+
+```bash
+python scripts/match_missing_courses.py --audit data/private/2plusX_audit.csv --plan data/private/fudan_xk_major_plan.csv --open-courses data/private/fudan_xk_2026_2027_2_open_courses.csv --ce-data data/private/fudan_ce_4_semesters.csv --min-score 90 --out-dir output
+```
+
+#### 常用进阶参数
+- `--exclude-prefixes STAT,COMP`：按课程代码前缀排除不感兴趣的学科方向（如排除统计/计算机类课程）。
+- `--avoid-ge-modules 社会研究`：排除本专业培养方案要求回避的通识七大模块。
+- `--semesters 2025-2026-2,2025-2026-1`：手动指定评教统计学期（默认自动取最近两个非暑期正学期）。
+- `--include-unselectable`：包含当前无选课资格但本学期开放的旁听/参考教学班。
+
+输出文件（UTF-8 BOM，Excel 双击直接打开不乱码）：
+- `output/missing_courses_ge_90.csv`：满足缺口 + 可选 + 加权均分 ≥ 90 的高分清单
+- `output/missing_courses_all_selectable.csv`：全部可选缺失课程及评教明细
+
+---
+
+## 隐私与合规声明
+
+- 本仓库**不包含**任何个人学号、姓名、成绩单、培养方案进度、登录凭据（Token/Cookie）以及校内教师评教数据。
+- `.gitignore` 已默认屏蔽 `config/xk_auth.json`、`config/raw_payload.txt`、`data/private/` 与 `output/`，请勿手动强制提交个人数据或校内非公开评教数据至公开仓库。
+- 本项目仅用于个人学习与选课辅助，不包含任何自动抢课/高频压测功能，请遵守学校网络与信息安全相关规定，合理控制请求频率。
+
+---
+
+## 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源。
