@@ -114,3 +114,17 @@ python scripts/match_missing_courses.py --audit data/private/2plusX_audit.csv --
 ## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源。
+
+---
+
+## Star 历史
+
+如果这个工具帮到了你，欢迎点个 Star 支持一下！
+
+<a href="https://www.star-history.com/#Alton-90/fudan-course-advisor&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=Alton-90/fudan-course-advisor&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=Alton-90/fudan-course-advisor&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=Alton-90/fudan-course-advisor&type=Date" />
+  </picture>
+</a>
