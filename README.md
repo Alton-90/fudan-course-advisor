@@ -111,6 +111,12 @@ python scripts/match_missing_courses.py --audit data/private/2plusX_audit.csv --
 
 ---
 
+## 致谢
+
+本项目在开发与文档整理过程中得到了 **Claude** 的协作支持。
+
+---
+
 ## 开源协议
 
 本项目基于 [MIT License](LICENSE) 开源。
