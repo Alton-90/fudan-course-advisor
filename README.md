@@ -1,4 +1,4 @@
-# Fudan Course Advisor（复旦大学 2+X 选课与评教数据驱动工具箱）
+# Fudan Course Advisor（复旦大学 2+X 选课、评教与修读进度数据爬取工具）
 
 一套打通 **复旦教学质量管理平台（`ce.fudan.edu.cn`）**、**复旦选课系统（`xk.fudan.edu.cn`）** 与 **教务系统「2+X 方案审核」** 的本地命令行工具集。
 
