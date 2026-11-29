@@ -16,7 +16,7 @@
 flowchart LR
     A["评教数据采集 - ce.fudan.edu.cn"] --> D["缺口核对与高分筛选"]
     B["开放课表与培养方案 - xk.fudan.edu.cn"] --> D
-    C["2+X 方案审核导出 - ehall / fdjwgl"] --> D
+    C["2+X方案审核导出 - 复旦 ehall"] --> D
     D --> E["输出高分缺失课程清单 CSV"]
 ```
 
@@ -79,9 +79,9 @@ python scripts/download_fudan_xk.py --auth-file config/xk_auth.json --semester-t
 
 如需同时导出不含个人选课/培养方案标记的脱敏全校公开课表，可追加 `--export-public data/public/open_courses_public.csv`。
 
-### 3. 导出「2+X 方案审核 / 培养方案完成情况」表格
+### 3. 导出「2+X方案审核」表格
 
-1. 打开复旦网上办事服务大厅 `https://ehall.fudan.edu.cn` → 搜索 **「培养方案」** → 点击 **「培养方案完成情况」** 进入「2+X 方案审核 / 学生方案修读情况」页面（对应教务系统页面 `https://fdjwgl.fudan.edu.cn/student/for-std/program-completion-preview/new-info/{studentId}`），确认各折叠模块已展开。
+1. 进入 **复旦 ehall（`https://ehall.fudan.edu.cn`）→ 培养方案完成情况 → 点击「进入服务」→ 2+X方案审核**（教务系统页面 `https://fdjwgl.fudan.edu.cn/student/for-std/program-completion-preview/new-info/{studentId}`），确认各折叠模块已展开。
 2. 按 `F12` → **Console（控制台）**（如提示禁止粘贴，先输入 `allow pasting` 回车）。
 3. 复制粘贴 [scripts/export_2plusX_audit.js](scripts/export_2plusX_audit.js) 中的代码回车，浏览器自动下载 `2plusX_audit.csv`，将其放入 `data/private/2plusX_audit.csv`。
 
