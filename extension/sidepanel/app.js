@@ -47,7 +47,7 @@ async function fitWindowHeight() {
     if (!win || win.type !== "popup" || !win.id) return;
     const chromeFrameHeight = Math.max(0, win.height - window.innerHeight);
     const contentHeight = document.querySelector(".app-shell")?.scrollHeight || document.body.scrollHeight;
-    const targetHeight = Math.min(Math.max(contentHeight + chromeFrameHeight + 2, 360), 760);
+    const targetHeight = Math.min(Math.max(contentHeight + chromeFrameHeight + 2, 260), 760);
     if (Math.abs(win.height - targetHeight) > 4) {
       await chrome.windows.update(win.id, { height: Math.round(targetHeight) });
     }
@@ -203,28 +203,22 @@ async function refreshCapturedState() {
 function renderCapturedHints() {
   if (capturedState.ceRawPayload) {
     try {
-      const { obj } = decryptCePayload(capturedState.ceRawPayload);
-      const sems = obj?.RequestParams?.Semesters || [];
-      $("status-ce").textContent = `已自动捕获查询参数，目标学期：${sems.length ? sems.join(", ") : "默认"}`;
+      decryptCePayload(capturedState.ceRawPayload);
       $("btn-fetch-ce").disabled = false;
       if ($("badge-ce").classList.contains("chip-idle")) {
         setBadge("badge-ce", "参数就绪", "ready");
       }
     } catch {
-      $("status-ce").textContent = "已捕获负载但解密异常，请重新点击评教页「查询」。";
+      setBadge("badge-ce", "请重新查询", "idle");
     }
   }
 
   const { xkStudentId, xkTurnId, xkAuthorization } = capturedState;
   if (xkStudentId && xkTurnId && xkAuthorization) {
-    const tokenPreview = `${xkAuthorization.slice(0, 14)}…`;
-    $("status-xk").textContent = `已识别会话：studentId=${xkStudentId}, turnId=${xkTurnId}, Token=${tokenPreview}`;
     $("btn-fetch-xk").disabled = false;
     if ($("badge-xk").classList.contains("chip-idle")) {
       setBadge("badge-xk", "会话就绪", "ready");
     }
-  } else if (xkStudentId || xkTurnId || xkAuthorization) {
-    $("status-xk").textContent = `部分就绪（studentId=${xkStudentId || "待获取"}, turnId=${xkTurnId || "待获取"}, Token=${xkAuthorization ? "已获取" : "待获取"}），请在选课页点一次查询或刷新。`;
   }
   fitWindowHeight();
 }
@@ -232,22 +226,18 @@ function renderCapturedHints() {
 async function restoreCachedDatasets() {
   const ce = await loadDataset("ceRows");
   if (ce?.value?.length) {
-    setBadge("badge-ce", `已缓存 ${ce.value.length} 条`, "ok");
-    $("status-ce").textContent = `本地已缓存 ${ce.value.length} 条评教记录（更新于 ${new Date(ce.meta.updatedAt).toLocaleString()}）`;
+    setBadge("badge-ce", `已采集 ${ce.value.length} 条`, "ok");
   }
 
   const open = await loadDataset("openRows");
   const plan = await loadDataset("planRows");
   if (open?.value?.length && plan?.value?.length) {
-    setBadge("badge-xk", `已缓存 ${open.value.length} 班`, "ok");
-    $("status-xk").textContent = `本地已缓存 ${open.value.length} 个教学班、${plan.value.length} 条培养方案课程（更新于 ${new Date(open.meta.updatedAt).toLocaleString()}）`;
+    setBadge("badge-xk", `已采集 ${open.value.length} 班`, "ok");
   }
 
   const audit = await loadDataset("auditCsv");
   if (audit?.value) {
-    const info = parseAuditCsv(audit.value);
     setBadge("badge-audit", "已提取", "ok");
-    $("status-audit").textContent = `已修/在读 ${info.completedOrReadingCodes.size} 门 · 未修必修 ${Object.keys(info.missingMandatoryCourses).length} 门 · 缺口模块 ${info.missingModules.length} 个`;
   }
 }
 
@@ -322,7 +312,7 @@ async function handleFetchCe() {
     const tabId = await findSiteTab("https://ce.fudan.edu.cn/*", "ce.fudan.edu.cn（评教平台）");
     const { obj: baseObj, salt } = decryptCePayload(capturedState.ceRawPayload);
     const reqPageSize = 1000;
-    $("status-ce").textContent = "正在探测第 1 页并获取总条数…";
+    setBadge("badge-ce", "拉取中…", "ready");
     const first = await fetchCePage(tabId, baseObj, salt, 1, reqPageSize);
     const totalCount = first.totalCount;
     const actualPageSize = first.items.length;
@@ -336,7 +326,7 @@ async function handleFetchCe() {
     const pagesData = new Map([[1, first.items]]);
     let donePages = 1;
     setProgress("ce", Math.round((donePages / totalPages) * 100), true);
-    $("status-ce").textContent = `共 ${totalCount} 条（${totalPages} 页），正在并发拉取…`;
+    setBadge("badge-ce", `${donePages}/${totalPages} 页`, "ready");
 
     if (totalPages > 1) {
       const tasks = [];
@@ -346,7 +336,7 @@ async function handleFetchCe() {
           pagesData.set(res.pageIndex, res.items);
           donePages++;
           setProgress("ce", Math.round((donePages / totalPages) * 100), true);
-          $("status-ce").textContent = `拉取进度：${donePages}/${totalPages} 页…`;
+          setBadge("badge-ce", `${donePages}/${totalPages} 页`, "ready");
         });
       }
       await runPool(tasks, 4);
@@ -359,11 +349,10 @@ async function handleFetchCe() {
     const ceRows = ceItemsToRows(allItems);
     await saveDataset("ceRows", ceRows, { count: ceRows.length });
 
-    setBadge("badge-ce", `已缓存 ${ceRows.length} 条`, "ok");
-    $("status-ce").textContent = `拉取完成：共 ${ceRows.length} 条评教记录（预期 ${totalCount} 条），已缓存在本地。`;
+    setBadge("badge-ce", `已采集 ${ceRows.length} 条`, "ok");
     showToast(`评教数据拉取成功（${ceRows.length} 条）`, "ok");
   } catch (err) {
-    $("status-ce").textContent = `拉取失败：${err.message}`;
+    setBadge("badge-ce", "拉取失败", "idle");
     showToast(`评教拉取失败：${err.message}`, "err");
   } finally {
     btn.disabled = false;
@@ -465,7 +454,7 @@ async function handleFetchXk() {
 
   try {
     const tabId = await findSiteTab("https://xk.fudan.edu.cn/*", "xk.fudan.edu.cn（选课系统）");
-    $("status-xk").textContent = "正在拉取个人培养方案与已选课程…";
+    setBadge("badge-xk", "拉取中…", "ready");
     const [mpJson, selJson] = await Promise.all([
       xkFetchJson(tabId, `${XK_BASE_API}/major-plan/${turnId}/${studentId}`),
       xkFetchJson(tabId, `${XK_BASE_API}/selected-lessons/${turnId}/${studentId}`),
@@ -482,12 +471,10 @@ async function handleFetchXk() {
     const selectedIds = new Set(selectedLessons.map((x) => x.id).filter((x) => x !== undefined));
     setProgress("xk", 25, true);
 
-    $("status-xk").textContent = "正在拉取全校本学期全部开放教学班…";
     const allLessons = await fetchAllXkLessons(tabId, studentId, turnId, null, (done, total) => {
       setProgress("xk", 25 + Math.round((done / total) * 40), true);
     });
 
-    $("status-xk").textContent = "正在识别当前可选教学班…";
     const selectableLessons = await fetchAllXkLessons(tabId, studentId, turnId, true, (done, total) => {
       setProgress("xk", 65 + Math.round((done / total) * 30), true);
     });
@@ -504,11 +491,10 @@ async function handleFetchXk() {
     ]);
 
     setProgress("xk", 100, true);
-    setBadge("badge-xk", `已缓存 ${openRows.length} 班`, "ok");
-    $("status-xk").textContent = `拉取完成：全校开放 ${openRows.length} 班（当前可选 ${selectableIds.size}，已选 ${selectedIds.size}），培养方案 ${planRows.length} 条。`;
+    setBadge("badge-xk", `已采集 ${openRows.length} 班`, "ok");
     showToast(`课表与培养方案拉取成功（${openRows.length} 个班）`, "ok");
   } catch (err) {
-    $("status-xk").textContent = `拉取失败：${err.message}`;
+    setBadge("badge-xk", "拉取失败", "idle");
     showToast(`选课数据拉取失败：${err.message}`, "err");
   } finally {
     btn.disabled = false;
@@ -584,7 +570,6 @@ async function handleExtractAudit() {
 
     await saveDataset("auditCsv", payload.csvText, { rowCount: payload.rowCount });
     setBadge("badge-audit", "已提取", "ok");
-    $("status-audit").textContent = `提取成功：已修/在读 ${info.completedOrReadingCodes.size} 门 · 未修必修 ${Object.keys(info.missingMandatoryCourses).length} 门 · 缺口模块 ${info.missingModules.length} 个`;
     showToast("2+X 方案审核表提取成功！", "ok");
   } catch (err) {
     showToast(err.message, "err");
@@ -655,9 +640,6 @@ function bindEvents() {
     setBadge("badge-ce", "未采集", "idle");
     setBadge("badge-xk", "未采集", "idle");
     setBadge("badge-audit", "未采集", "idle");
-    $("status-ce").textContent = "等待自动捕获查询参数…";
-    $("status-xk").textContent = "等待自动识别选课会话…";
-    $("status-audit").textContent = "尚未提取 2+X 审核表";
     $("btn-fetch-ce").disabled = true;
     $("btn-fetch-xk").disabled = true;
     showToast("已清空全部本地缓存与捕获凭据", "ok");
