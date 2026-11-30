@@ -113,7 +113,7 @@ python scripts/match_missing_courses.py --audit data/private/2plusX_audit.csv --
 
 ## 致谢
 
-本项目在开发与文档整理过程中得到了 **Claude** 的协作支持。
+本项目在开发与文档整理过程中得到了 **Claude** 与 **Gemini** 的协作支持。
 
 ---
 
