@@ -18,10 +18,11 @@
 
 ```mermaid
 flowchart LR
-    A["评教数据采集 - ce.fudan.edu.cn"] --> D["同课同师加权匹配与缺口核算"]
-    B["开放课表与培养方案 - xk.fudan.edu.cn"] --> D
-    C["2+X方案审核导出 - 复旦 ehall"] --> D
-    D --> E["输出结构化高分缺口清单 CSV（可用于本地筛选或 AI 辅助排课）"]
+    A["评教数据<br/>ce.fudan.edu.cn"] --> D["本地数据聚合<br/>扩展 / 脚本"]
+    B["开放课表与方案<br/>xk.fudan.edu.cn"] --> D
+    C["2+X 方案审核<br/>复旦 ehall"] --> D
+    D --> E["结构化 CSV<br/>供 AI 辅助排课"]
+    D --> F["高分缺口清单<br/>Python 自动匹配"]
 ```
 
 ---
