@@ -3,16 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>复旦选课顾问</title>
+  <title>Fudan Course Advisor</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-main">
-      <div>
-        <h1>Fudan Course Advisor <small style="font-weight:400;opacity:.85;font-size:11px;">v1.0.1</small></h1>
-        <p class="subtitle">纯本地运行 · 不上传隐私 · 无抢课功能</p>
-      </div>
+      <p class="subtitle">纯本地运行 · 不上传隐私 · 无抢课功能 <span class="ver-tag">v1.0.2</span></p>
       <button id="btn-clear-all" class="btn btn-ghost btn-xs" title="清空所有本地缓存与捕获凭据">清空缓存</button>
     </div>
   </header>
@@ -41,17 +38,6 @@
         <button id="btn-open-ce" class="btn btn-secondary">打开评教页</button>
         <button id="btn-fetch-ce" class="btn btn-primary" disabled>一键拉取评教</button>
       </div>
-      <details class="fallback">
-        <summary>备用：手动粘贴密文或导入评教 CSV</summary>
-        <textarea id="input-ce-raw" rows="2" placeholder="可选：粘贴 cURL 中的 --data-raw Base64 密文"></textarea>
-        <div class="btn-row">
-          <button id="btn-apply-ce-raw" class="btn btn-secondary btn-xs">解析密文</button>
-          <label class="btn btn-secondary btn-xs file-label">
-            导入评教 CSV
-            <input type="file" id="file-ce-csv" accept=".csv" hidden />
-          </label>
-        </div>
-      </details>
     </section>
 
     <!-- Step 2: 选课系统 -->
@@ -93,78 +79,28 @@
         <button id="btn-open-ehall" class="btn btn-secondary">打开 ehall</button>
         <button id="btn-extract-audit" class="btn btn-primary">提取当前页审核表</button>
       </div>
-      <details class="fallback">
-        <summary>备用：导入本地 2plusX_audit.csv</summary>
-        <label class="btn btn-secondary btn-xs file-label">
-          选择本地 CSV 文件
-          <input type="file" id="file-audit-csv" accept=".csv" hidden />
-        </label>
-      </details>
     </section>
 
-    <!-- Step 4: 本地匹配与导出 -->
-    <section class="card" id="card-match">
+    <!-- Step 4: 导出原始采集数据 CSV -->
+    <section class="card card-export" id="card-export">
       <div class="card-head">
         <div class="step-title">
-          <span class="step-num">4</span>
-          <h2>本地缺口匹配与 AI 导出</h2>
+          <span class="step-num step-num-lg">4</span>
+          <h2 class="export-heading">导出原始采集数据 CSV</h2>
         </div>
-        <span id="badge-match" class="badge badge-idle">待匹配</span>
       </div>
-
-      <div class="form-grid">
-        <label class="field">
-          <span>最低加权均分</span>
-          <input type="number" id="opt-min-score" value="90" min="0" max="100" step="0.5" />
-        </label>
-        <label class="field">
-          <span>排除课程前缀（逗号分隔）</span>
-          <input type="text" id="opt-exclude-prefixes" placeholder="例如 STAT,COMP" />
-        </label>
-        <label class="field">
-          <span>回避通识模块（逗号分隔）</span>
-          <input type="text" id="opt-avoid-ge" placeholder="例如 社会研究" />
-        </label>
-        <label class="field">
-          <span>评教学期（留空自动取近两正学期）</span>
-          <input type="text" id="opt-semesters" placeholder="例如 2025-2026-2,2025-2026-1" />
-        </label>
+      <p class="hint">
+        下载 UTF-8 BOM 编码的 CSV 表格到本地「下载」文件夹，可直接发给任意 AI 工具辅助选课与协调上课时间。
+      </p>
+      <div class="export-grid">
+        <button id="btn-raw-ce" class="btn btn-export">评教 CSV</button>
+        <button id="btn-raw-open" class="btn btn-export">开放课表 CSV</button>
+        <button id="btn-raw-plan" class="btn btn-export">培养方案 CSV</button>
+        <button id="btn-raw-audit" class="btn btn-export">2+X 审核表 CSV</button>
       </div>
-
-      <label class="checkbox-row">
-        <input type="checkbox" id="opt-include-unselectable" />
-        <span>包含当前不可选的开放教学班</span>
-      </label>
-
-      <div class="btn-row">
-        <button id="btn-run-match" class="btn btn-accent">开始匹配缺口好课</button>
+      <div class="btn-row" style="margin-top: 8px;">
+        <button id="btn-raw-all" class="btn btn-accent">一键导出全部已采集 CSV</button>
       </div>
-
-      <div id="match-result-panel" class="result-panel hidden">
-        <div id="match-summary" class="summary-box"></div>
-
-        <div class="export-group">
-          <button id="btn-copy-ai" class="btn btn-primary btn-sm">复制 AI 选课数据包</button>
-          <button id="btn-dl-ai" class="btn btn-secondary btn-sm">下载 AI 数据包 (.md)</button>
-          <button id="btn-dl-high" class="btn btn-secondary btn-sm">下载高分清单 (.csv)</button>
-          <button id="btn-dl-all" class="btn btn-secondary btn-sm">下载全量可选 (.csv)</button>
-        </div>
-
-        <div class="filter-bar">
-          <input type="text" id="preview-search" placeholder="在结果中搜索课程名 / 教师 / 模块 / 时间…" />
-        </div>
-        <div id="preview-list" class="preview-list"></div>
-      </div>
-
-      <details class="fallback">
-        <summary>导出原始采集数据 CSV</summary>
-        <div class="btn-row wrap">
-          <button id="btn-raw-ce" class="btn btn-secondary btn-xs">评教 CSV</button>
-          <button id="btn-raw-open" class="btn btn-secondary btn-xs">开放课表 CSV</button>
-          <button id="btn-raw-plan" class="btn btn-secondary btn-xs">培养方案 CSV</button>
-          <button id="btn-raw-audit" class="btn btn-secondary btn-xs">2+X 审核表 CSV</button>
-        </div>
-      </details>
     </section>
   </main>
 

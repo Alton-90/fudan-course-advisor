@@ -1,18 +1,16 @@
 /**
  * 复旦选课顾问 Side Panel 主控制器：
- * 串联 评教采集 / 选课系统采集 / 2+X 审核提取 / 本地缺口匹配 / CSV 与 AI Prompt 导出。
+ * 串联 评教采集 / 选课系统采集 / 2+X 审核提取 与 本地原始 CSV 一键导出。
  */
 
 import { decryptCePayload, encryptCePayload } from "../core/aes_ecb.js";
-import { parseCsvObjects, toCsvString } from "../core/csv.js";
+import { toCsvString } from "../core/csv.js";
 import { clearAllDatasets, loadDataset, saveDataset } from "../core/db.js";
 import {
-  buildAiPromptBundle,
   ceItemsToRows,
   extractLessonRow,
   flattenMajorPlan,
   parseAuditCsv,
-  runCourseMatching,
 } from "../core/matcher.js";
 
 const CE_API_URL =
@@ -22,8 +20,6 @@ const XK_BASE_API = "https://xk.fudan.edu.cn/api/v1/student/course-select";
 const $ = (id) => document.getElementById(id);
 
 let capturedState = {};
-let lastMatchResult = null;
-let lastSelectedLessons = [];
 
 // ================= 通用 UI 工具 =================
 
@@ -54,7 +50,7 @@ function setProgress(prefix, pct, show = true) {
   bar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
 }
 
-function triggerDownload(content, filename, mime = "text/plain;charset=utf-8") {
+function triggerDownload(content, filename, mime = "text/csv;charset=utf-8") {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -80,7 +76,7 @@ async function runPool(tasks, concurrency = 4) {
 
 /**
  * 在已打开的目标同源标签页中代发 fetch 请求，确保 Origin、Referer、Sec-Fetch-Site 与 Cookie
- * 与页面原生请求完全一致，避免扩展侧边栏直接请求触发校内后端 403 拦截。
+ * 与页面原生请求一致，避免扩展侧边栏直接请求触发校内后端 403 拦截。
  */
 async function findSiteTab(urlPattern, siteName) {
   const tabs = await chrome.tabs.query({ url: urlPattern });
@@ -98,7 +94,6 @@ async function fetchJsonInTab(tabId, url, fetchOptions = {}) {
     args: [url, fetchOptions],
     func: async (reqUrl, opts) => {
       try {
-        // 对请求头做大小写不敏感去重，避免 Content-Type/Accept 重复拼接触发服务端 403
         const normHeaders = {};
         const seenLower = new Set();
         for (const [k, v] of Object.entries(opts.headers || {})) {
@@ -174,7 +169,6 @@ async function refreshCapturedState() {
 }
 
 function renderCapturedHints() {
-  // 1. 评教捕获状态
   if (capturedState.ceRawPayload) {
     try {
       const { obj } = decryptCePayload(capturedState.ceRawPayload);
@@ -185,11 +179,10 @@ function renderCapturedHints() {
         setBadge("badge-ce", "参数就绪", "ready");
       }
     } catch {
-      $("status-ce").textContent = "已捕获负载但解密异常，请重新点击评教页「查询」或手动粘贴。";
+      $("status-ce").textContent = "已捕获负载但解密异常，请重新点击评教页「查询」。";
     }
   }
 
-  // 2. 选课捕获状态
   const { xkStudentId, xkTurnId, xkAuthorization } = capturedState;
   if (xkStudentId && xkTurnId && xkAuthorization) {
     const tokenPreview = `${xkAuthorization.slice(0, 14)}…`;
@@ -212,8 +205,6 @@ async function restoreCachedDatasets() {
 
   const open = await loadDataset("openRows");
   const plan = await loadDataset("planRows");
-  const sel = await loadDataset("selectedLessons");
-  if (sel?.value) lastSelectedLessons = sel.value;
   if (open?.value?.length && plan?.value?.length) {
     setBadge("badge-xk", `已缓存 ${open.value.length} 班`, "ok");
     $("status-xk").textContent = `本地已缓存 ${open.value.length} 个教学班、${plan.value.length} 条培养方案课程（更新于 ${new Date(open.meta.updatedAt).toLocaleString()}）`;
@@ -222,7 +213,7 @@ async function restoreCachedDatasets() {
   const audit = await loadDataset("auditCsv");
   if (audit?.value) {
     const info = parseAuditCsv(audit.value);
-    setBadge("badge-audit", `已提取`, "ok");
+    setBadge("badge-audit", "已提取", "ok");
     $("status-audit").textContent = `已修/在读 ${info.completedOrReadingCodes.size} 门 · 未修必修 ${Object.keys(info.missingMandatoryCourses).length} 门 · 缺口模块 ${info.missingModules.length} 个`;
   }
 }
@@ -247,7 +238,6 @@ async function fetchCePage(tabId, baseObj, salt, pageIndex, pageSize, maxRetries
     try {
       let data;
       try {
-        // 优先使用同源完整请求头 + Cookie
         data = await fetchJsonInTab(tabId, targetUrl, {
           method: "POST",
           credentials: "include",
@@ -255,7 +245,6 @@ async function fetchCePage(tabId, baseObj, salt, pageIndex, pageSize, maxRetries
           body: encBody,
         });
       } catch (err1) {
-        // 若遇 403，自动回退为与 download_fudan_ce.py 完全一致的无 Cookie 极简请求模式重试
         if (String(err1?.message || "").includes("HTTP 403")) {
           data = await fetchJsonInTab(tabId, targetUrl, {
             method: "POST",
@@ -458,7 +447,6 @@ async function handleFetchXk() {
     }
     const selectedLessons = selJson?.data || [];
     const selectedIds = new Set(selectedLessons.map((x) => x.id).filter((x) => x !== undefined));
-    lastSelectedLessons = selectedLessons;
     setProgress("xk", 25, true);
 
     $("status-xk").textContent = "正在拉取全校本学期全部开放教学班…";
@@ -564,120 +552,39 @@ async function handleExtractAudit() {
   }
 }
 
-// ================= Step 4: 匹配与预览导出 =================
+// ================= Step 4: 导出原始数据 CSV =================
 
-function renderPreviewList(rows, keyword = "") {
-  const kw = keyword.trim().toLowerCase();
-  const filtered = kw
-    ? rows.filter((r) =>
-        [r["课程名称"], r["课程代码"], r["授课教师"], r["缺失模块"], r["上课时间地点"]]
-          .join(" ")
-          .toLowerCase()
-          .includes(kw)
-      )
-    : rows;
-
-  const container = $("preview-list");
-  if (filtered.length === 0) {
-    container.innerHTML = `<div class="hint" style="text-align:center;padding:12px;">暂无符合条件的课程</div>`;
-    return;
-  }
-
-  const limit = 120;
-  const html = filtered.slice(0, limit).map((r) => {
-    const score = r["加权均分"] !== "" ? `${r["加权均分"]} 分 (${r["总评价人数"]}人)` : "无评教";
-    const tp = String(r["上课时间地点"] || "时间待定").replace(/\r?\n/g, "；");
-    return `
-      <div class="course-item">
-        <div class="course-top">
-          <span class="course-name">${escapeHtml(r["课程名称"])} <small style="color:#6b7280">${escapeHtml(r["课程代码"])}</small></span>
-          <span class="course-score">${escapeHtml(score)}</span>
-        </div>
-        <div class="course-meta">
-          ${escapeHtml(r["授课教师"] || "未知教师")} · ${escapeHtml(r["学分"])}学分 · ${escapeHtml(r["状态"])} · ${escapeHtml(r["匹配方式"])}
-        </div>
-        <div class="course-meta">${escapeHtml(tp)}</div>
-        <span class="course-mod">${escapeHtml(r["缺失模块"])}</span>
-      </div>
-    `;
-  });
-  if (filtered.length > limit) {
-    html.push(`<div class="hint" style="text-align:center;">仅预览前 ${limit} 条，完整 ${filtered.length} 条请点击上方按钮导出 CSV / Markdown</div>`);
-  }
-  container.innerHTML = html.join("");
-}
-
-function escapeHtml(str) {
-  return String(str ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-}
-
-async function handleRunMatch() {
-  const [ceRec, openRec, planRec, auditRec, selRec] = await Promise.all([
+async function handleExportAllRaw() {
+  const [ce, open, plan, audit] = await Promise.all([
     loadDataset("ceRows"),
     loadDataset("openRows"),
     loadDataset("planRows"),
     loadDataset("auditCsv"),
-    loadDataset("selectedLessons"),
   ]);
 
-  if (!ceRec?.value?.length) {
-    showToast("请先完成第 1 步：拉取或导入评教数据。", "err");
-    return;
+  let count = 0;
+  if (ce?.value?.length) {
+    triggerDownload(toCsvString(ce.value), "fudan_ce_cached.csv");
+    count++;
   }
-  if (!openRec?.value?.length || !planRec?.value?.length) {
-    showToast("请先完成第 2 步：拉取选课系统开放课表与培养方案。", "err");
-    return;
+  if (open?.value?.length) {
+    triggerDownload(toCsvString(open.value), "fudan_xk_open_courses.csv");
+    count++;
   }
-  if (!auditRec?.value) {
-    showToast("请先完成第 3 步：提取或导入 2+X 方案审核表。", "err");
-    return;
+  if (plan?.value?.length) {
+    triggerDownload(toCsvString(plan.value), "fudan_xk_major_plan.csv");
+    count++;
+  }
+  if (audit?.value) {
+    triggerDownload(audit.value, "2plusX_audit.csv");
+    count++;
   }
 
-  lastSelectedLessons = selRec?.value || [];
-  const minScore = Number.parseFloat($("opt-min-score").value) || 90;
-  const excludePrefixes = $("opt-exclude-prefixes")
-    .value.split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const avoidGeModules = $("opt-avoid-ge")
-    .value.split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const semesters = $("opt-semesters")
-    .value.split(/[,，]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const includeUnselectable = $("opt-include-unselectable").checked;
-
-  const result = runCourseMatching({
-    auditCsvText: auditRec.value,
-    planRows: planRec.value,
-    openRows: openRec.value,
-    ceRows: ceRec.value,
-    minScore,
-    semesters,
-    excludePrefixes,
-    avoidGeModules,
-    includeUnselectable,
-  });
-
-  lastMatchResult = { result, minScore };
-  setBadge("badge-match", `高分 ${result.matchedHigh.length} 班`, "ok");
-
-  const { summary } = result;
-  $("match-summary").innerHTML = `
-    <div><strong>匹配完成</strong>（评教学期：${escapeHtml(summary.targetSemesters.join(", ") || "全部")}）</div>
-    <div>缺失模块可选教学班：<strong>${summary.totalMatched}</strong> 个 ｜ 均分 ≥ ${minScore}：<strong>${summary.highMatched}</strong> 个</div>
-    <div>未修必修单课：${summary.missingMandatoryCodes.length} 门 ｜ 净缺口模块：${summary.missingModules.length} 个</div>
-  `;
-
-  $("match-result-panel").classList.remove("hidden");
-  renderPreviewList(result.matchedHigh, $("preview-search").value);
-  showToast(`匹配完成：共筛出 ${result.matchedHigh.length} 个 ≥ ${minScore} 分缺口好课！`, "ok");
+  if (count === 0) {
+    showToast("本地暂无已采集的数据，请先完成第 1–3 步。", "err");
+  } else {
+    showToast(`已导出 ${count} 个 CSV 文件到浏览器「下载」文件夹。`, "ok");
+  }
 }
 
 // ================= 事件绑定 =================
@@ -696,129 +603,48 @@ function bindEvents() {
   $("btn-fetch-ce").addEventListener("click", handleFetchCe);
   $("btn-fetch-xk").addEventListener("click", handleFetchXk);
   $("btn-extract-audit").addEventListener("click", handleExtractAudit);
-  $("btn-run-match").addEventListener("click", handleRunMatch);
 
-  // 手动粘贴评教密文
-  $("btn-apply-ce-raw").addEventListener("click", async () => {
-    const raw = $("input-ce-raw").value.trim();
-    if (!raw) return;
-    try {
-      decryptCePayload(raw);
-      await chrome.runtime.sendMessage({ type: "FCA_CE_PAYLOAD_CAPTURED", rawPayload: raw });
-      await refreshCapturedState();
-      showToast("密文解析成功，现在可以点击「一键拉取评教」。", "ok");
-    } catch (err) {
-      showToast(`密文解析失败：${err.message}`, "err");
-    }
-  });
-
-  // 手动导入评教 CSV
-  $("file-ce-csv").addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const rows = parseCsvObjects(text);
-    if (!rows.length) {
-      showToast("评教 CSV 内容为空或格式无效。", "err");
-      return;
-    }
-    await saveDataset("ceRows", rows, { count: rows.length });
-    setBadge("badge-ce", `已导入 ${rows.length} 条`, "ok");
-    $("status-ce").textContent = `已从本地文件导入 ${rows.length} 条评教记录。`;
-    showToast(`已导入 ${rows.length} 条评教数据`, "ok");
-  });
-
-  // 手动导入 2+X CSV
-  $("file-audit-csv").addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const info = parseAuditCsv(text);
-    await saveDataset("auditCsv", text, { imported: true });
-    setBadge("badge-audit", "已导入", "ok");
-    $("status-audit").textContent = `已导入：已修/在读 ${info.completedOrReadingCodes.size} 门 · 缺口模块 ${info.missingModules.length} 个`;
-    showToast("2+X 审核表导入成功", "ok");
-  });
-
-  // 实时搜索预览
-  $("preview-search").addEventListener("input", (e) => {
-    if (!lastMatchResult) return;
-    renderPreviewList(lastMatchResult.result.matchedHigh, e.target.value);
-  });
-
-  // 导出按钮
-  $("btn-copy-ai").addEventListener("click", async () => {
-    if (!lastMatchResult) return;
-    const md = buildAiPromptBundle(lastMatchResult.result, lastSelectedLessons, {
-      minScore: lastMatchResult.minScore,
-    });
-    await navigator.clipboard.writeText(md);
-    showToast("已复制 AI 选课数据包，直接粘贴给 Claude / Gemini / ChatGPT 即可！", "ok");
-  });
-
-  $("btn-dl-ai").addEventListener("click", () => {
-    if (!lastMatchResult) return;
-    const md = buildAiPromptBundle(lastMatchResult.result, lastSelectedLessons, {
-      minScore: lastMatchResult.minScore,
-    });
-    triggerDownload(md, "fudan_ai_course_advisor_bundle.md", "text/markdown;charset=utf-8");
-  });
-
-  $("btn-dl-high").addEventListener("click", () => {
-    if (!lastMatchResult) return;
-    const csv = toCsvString(lastMatchResult.result.matchedHigh);
-    triggerDownload(csv, `missing_courses_ge_${Math.trunc(lastMatchResult.minScore)}.csv`, "text/csv;charset=utf-8");
-  });
-
-  $("btn-dl-all").addEventListener("click", () => {
-    if (!lastMatchResult) return;
-    const csv = toCsvString(lastMatchResult.result.matchedAll);
-    triggerDownload(csv, "missing_courses_all_selectable.csv", "text/csv;charset=utf-8");
-  });
-
-  // 导出原始数据
   $("btn-raw-ce").addEventListener("click", async () => {
     const rec = await loadDataset("ceRows");
-    if (!rec?.value?.length) return showToast("本地暂无评教数据", "err");
-    triggerDownload(toCsvString(rec.value), "fudan_ce_cached.csv", "text/csv;charset=utf-8");
+    if (!rec?.value?.length) return showToast("本地暂无评教数据，请先完成第 1 步。", "err");
+    triggerDownload(toCsvString(rec.value), "fudan_ce_cached.csv");
+    showToast("已导出评教 CSV", "ok");
   });
   $("btn-raw-open").addEventListener("click", async () => {
     const rec = await loadDataset("openRows");
-    if (!rec?.value?.length) return showToast("本地暂无开放课表数据", "err");
-    triggerDownload(toCsvString(rec.value), "fudan_xk_open_courses.csv", "text/csv;charset=utf-8");
+    if (!rec?.value?.length) return showToast("本地暂无开放课表数据，请先完成第 2 步。", "err");
+    triggerDownload(toCsvString(rec.value), "fudan_xk_open_courses.csv");
+    showToast("已导出开放课表 CSV", "ok");
   });
   $("btn-raw-plan").addEventListener("click", async () => {
     const rec = await loadDataset("planRows");
-    if (!rec?.value?.length) return showToast("本地暂无培养方案数据", "err");
-    triggerDownload(toCsvString(rec.value), "fudan_xk_major_plan.csv", "text/csv;charset=utf-8");
+    if (!rec?.value?.length) return showToast("本地暂无培养方案数据，请先完成第 2 步。", "err");
+    triggerDownload(toCsvString(rec.value), "fudan_xk_major_plan.csv");
+    showToast("已导出培养方案 CSV", "ok");
   });
   $("btn-raw-audit").addEventListener("click", async () => {
     const rec = await loadDataset("auditCsv");
-    if (!rec?.value) return showToast("本地暂无 2+X 审核表数据", "err");
-    triggerDownload(rec.value, "2plusX_audit.csv", "text/csv;charset=utf-8");
+    if (!rec?.value) return showToast("本地暂无 2+X 审核表数据，请先完成第 3 步。", "err");
+    triggerDownload(rec.value, "2plusX_audit.csv");
+    showToast("已导出 2+X 审核表 CSV", "ok");
   });
+  $("btn-raw-all").addEventListener("click", handleExportAllRaw);
 
-  // 清空全部本地数据
   $("btn-clear-all").addEventListener("click", async () => {
     await clearAllDatasets();
     await chrome.storage.local.clear();
     capturedState = {};
-    lastMatchResult = null;
-    lastSelectedLessons = [];
     setBadge("badge-ce", "未采集", "idle");
     setBadge("badge-xk", "未采集", "idle");
     setBadge("badge-audit", "未采集", "idle");
-    setBadge("badge-match", "待匹配", "idle");
     $("status-ce").textContent = "等待自动捕获查询参数…";
     $("status-xk").textContent = "等待自动识别选课会话…";
     $("status-audit").textContent = "尚未提取 2+X 审核表";
     $("btn-fetch-ce").disabled = true;
     $("btn-fetch-xk").disabled = true;
-    $("match-result-panel").classList.add("hidden");
     showToast("已清空全部本地缓存与捕获凭据", "ok");
   });
 
-  // 监听后台实时捕获广播
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg?.type === "FCA_STATE_UPDATED" && msg.state) {
       capturedState = msg.state;
