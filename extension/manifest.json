@@ -1,0 +1,61 @@
+{
+  "manifest_version": 3,
+  "name": "Fudan Course Advisor",
+  "version": "1.0.6",
+  "description": "复旦大学 2+X 选课、评教与修读进度本地数据采集工具：可拖动极简悬浮窗，免抓包一键导出评教、开放课表、培养方案与 2+X 审核表 CSV。",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "打开 Fudan Course Advisor",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "tabs",
+    "scripting",
+    "webRequest"
+  ],
+  "host_permissions": [
+    "https://ce.fudan.edu.cn/*",
+    "https://xk.fudan.edu.cn/*",
+    "https://fdjwgl.fudan.edu.cn/*",
+    "https://ehall.fudan.edu.cn/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://ce.fudan.edu.cn/*"],
+      "js": ["content/ce_hook.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://ce.fudan.edu.cn/*"],
+      "js": ["content/ce_bridge.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://xk.fudan.edu.cn/*"],
+      "js": ["content/xk_hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://xk.fudan.edu.cn/*"],
+      "js": ["content/xk_bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

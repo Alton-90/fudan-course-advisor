@@ -30,16 +30,25 @@ flowchart LR
 
 ```text
 fudan-course-advisor/
+├── extension/                                         # Chrome / Edge 浏览器扩展（Manifest V3，免 Python 免 F12 抓包）
+│   ├── manifest.json                                  # 扩展清单（最小化复旦域名权限 + Side Panel）
+│   ├── background.js                                  # 后台 Service Worker（自动捕获选课 Authorization）
+│   ├── content/                                       # 评教/选课页面静默捕获桥接脚本
+│   ├── core/                                          # 纯 JS AES-ECB、CSV、IndexedDB 缓存与匹配引擎
+│   └── sidepanel/                                     # 浏览器右侧常驻操作面板 UI
 ├── config/
 │   └── xk_auth.example.json                           # 选课系统鉴权配置模板（切勿提交真实凭据）
 ├── data/
 │   └── public/
 │       └── fudan_2026_2027_2_open_courses_public.csv  # 2026-2027-2 全校公开课表（已脱敏，3646 个教学班）
 ├── scripts/
+│   ├── build_extension.py                             # 生成扩展图标并打包 dist/fudan-course-advisor-extension.zip
 │   ├── download_fudan_ce.py                           # 评教平台 AES-ECB 接口并发抓取
 │   ├── download_fudan_xk.py                           # 选课系统开放课程与培养方案抓取
 │   ├── export_2plusX_audit.js                         # 浏览器控制台一键导出 2+X 方案审核表
 │   └── match_missing_courses.py                       # 全校任意专业通用：缺口解析 + 评教交叉匹配
+├── tests/
+│   └── test_extension_core.mjs                        # 扩展 AES-ECB 与匹配引擎一致性自动化测试
 ├── requirements.txt
 ├── LICENSE
 ├── .gitignore
@@ -48,7 +57,29 @@ fudan-course-advisor/
 
 ---
 
-## 快速开始
+## 方式一：浏览器扩展（推荐，免 Python、免 F12 抓包）
+
+适合所有 Chrome / Edge 用户，**无需安装 Python 或打开开发者工具抓包**，所有数据保存在浏览器本地 IndexedDB 中，本学期采集一次后可反复调整条件毫秒级筛选。
+
+### 1. 安装扩展（约 30 秒）
+
+1. 从本仓库 Releases 下载 `fudan-course-advisor-extension.zip` 并解压（或直接克隆仓库使用 `extension/` 目录；也可运行 `python scripts/build_extension.py` 自行打包）。
+2. 在 Edge 打开 `edge://extensions`（或在 Chrome 打开 `chrome://extensions`）。
+3. 开启页面右上角/左侧的 **「开发人员模式」**。
+4. 点击 **「加载解压缩的扩展」**，选中解压后的文件夹（包含 `manifest.json` 的目录）。
+
+### 2. 使用流程
+
+点击浏览器工具栏的扩展图标打开可自由拖动的极简悬浮工具窗，按面板中的 4 步依次操作：
+
+1. **评教数据**：点击「打开评教页」登录 `ce.fudan.edu.cn`，勾选学期点一次「查询」→ 扩展自动捕获查询参数后点击 **「一键拉取评教」**。
+2. **开放课表与培养方案**：点击「打开选课页」进入本学期选课轮次 → 扩展自动识别 `studentId`、`turnId` 与 `Authorization` 后点击 **「一键拉取课表与方案」**。
+3. **2+X 方案审核**：打开「复旦 ehall → 培养方案完成情况 → 2+X方案审核」并展开各模块 → 点击 **「提取当前页审核表」**。
+4. **导出原始采集数据 CSV**：点击 **「一键导出」**，即可将已采集的评教、开放课表、培养方案与 2+X 审核表 CSV 一次性保存到本地，直接发给任意 AI 工具辅助选课与协调上课时间，或配合下方 Python 匹配脚本使用。
+
+---
+
+## 方式二：命令行脚本（进阶）
 
 ### 0. 安装依赖
 

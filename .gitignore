@@ -30,3 +30,6 @@ output/
 Thumbs.db
 .vscode/
 .idea/
+
+# 扩展打包产物
+dist/
