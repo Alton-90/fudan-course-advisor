@@ -41,12 +41,14 @@
       "matches": ["https://ce.fudan.edu.cn/*"],
       "js": ["content/ce_hook.js"],
       "run_at": "document_start",
+      "all_frames": true,
       "world": "MAIN"
     },
     {
       "matches": ["https://ce.fudan.edu.cn/*"],
       "js": ["content/ce_bridge.js"],
-      "run_at": "document_start"
+      "run_at": "document_start",
+      "all_frames": true
     },
     {
       "matches": ["https://xk.fudan.edu.cn/*"],

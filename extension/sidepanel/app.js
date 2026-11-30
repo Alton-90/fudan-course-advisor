@@ -78,6 +78,59 @@ async function runPool(tasks, concurrency = 4) {
   return results;
 }
 
+/**
+ * 在已打开的目标同源标签页中代发 fetch 请求，确保 Origin、Referer、Sec-Fetch-Site 与 Cookie
+ * 与页面原生请求完全一致，避免扩展侧边栏直接请求触发校内后端 403 拦截。
+ */
+async function findSiteTab(urlPattern, siteName) {
+  const tabs = await chrome.tabs.query({ url: urlPattern });
+  const activeTab = tabs.find((t) => t.active) || tabs[0];
+  if (!activeTab || !activeTab.id) {
+    throw new Error(`请先打开并登录 ${siteName} 页面，保持标签页开启后再点击拉取。`);
+  }
+  return activeTab.id;
+}
+
+async function fetchJsonInTab(tabId, url, fetchOptions = {}) {
+  const injected = await chrome.scripting.executeScript({
+    target: { tabId },
+    world: "MAIN",
+    args: [url, fetchOptions],
+    func: async (reqUrl, opts) => {
+      try {
+        const resp = await fetch(reqUrl, {
+          credentials: "include",
+          ...opts,
+        });
+        const text = await resp.text();
+        let data = null;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          // 非 JSON 响应交由调用方处理
+        }
+        return { ok: resp.ok, status: resp.status, data, text: text.slice(0, 300) };
+      } catch (err) {
+        return { ok: false, status: 0, error: String(err) };
+      }
+    },
+  });
+  const res = injected?.[0]?.result;
+  if (!res) {
+    throw new Error("页面脚本执行失败，请刷新目标页面后重试。");
+  }
+  if (res.error) {
+    throw new Error(res.error);
+  }
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  if (res.data === null) {
+    throw new Error(`返回非 JSON 内容：${res.text}`);
+  }
+  return res.data;
+}
+
 // ================= 状态刷新 =================
 
 async function refreshCapturedState() {
@@ -142,7 +195,7 @@ async function restoreCachedDatasets() {
 
 // ================= Step 1: 评教采集 =================
 
-async function fetchCePage(baseObj, salt, pageIndex, pageSize, maxRetries = 4) {
+async function fetchCePage(tabId, baseObj, salt, pageIndex, pageSize, maxRetries = 4) {
   const reqObj = structuredClone(baseObj);
   reqObj.SystemParams.PageContext.PageIndex = pageIndex;
   reqObj.SystemParams.PageContext.PageSize = pageSize;
@@ -151,17 +204,14 @@ async function fetchCePage(baseObj, salt, pageIndex, pageSize, maxRetries = 4) {
   let lastErr = null;
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const resp = await fetch(CE_API_URL, {
+      const data = await fetchJsonInTab(tabId, CE_API_URL, {
         method: "POST",
-        credentials: "include",
         headers: {
           accept: "application/json",
           "content-type": "application/json; charset=utf-8",
         },
         body: encBody,
       });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
       if (!data.Success) {
         throw new Error(data.Message || `Status=${data.Status}`);
       }
@@ -189,10 +239,11 @@ async function handleFetchCe() {
   setProgress("ce", 5, true);
 
   try {
+    const tabId = await findSiteTab("https://ce.fudan.edu.cn/*", "ce.fudan.edu.cn（评教平台）");
     const { obj: baseObj, salt } = decryptCePayload(capturedState.ceRawPayload);
     const reqPageSize = 1000;
     $("status-ce").textContent = "正在探测第 1 页并获取总条数…";
-    const first = await fetchCePage(baseObj, salt, 1, reqPageSize);
+    const first = await fetchCePage(tabId, baseObj, salt, 1, reqPageSize);
     const totalCount = first.totalCount;
     const actualPageSize = first.items.length;
     if (totalCount === 0 || actualPageSize === 0) {
@@ -211,7 +262,7 @@ async function handleFetchCe() {
       const tasks = [];
       for (let p = 2; p <= totalPages; p++) {
         tasks.push(async () => {
-          const res = await fetchCePage(baseObj, salt, p, effectivePageSize);
+          const res = await fetchCePage(tabId, baseObj, salt, p, effectivePageSize);
           pagesData.set(res.pageIndex, res.items);
           donePages++;
           setProgress("ce", Math.round((donePages / totalPages) * 100), true);
@@ -242,9 +293,8 @@ async function handleFetchCe() {
 
 // ================= Step 2: 选课系统采集 =================
 
-async function xkFetchJson(url, options = {}) {
-  const resp = await fetch(url, {
-    credentials: "include",
+async function xkFetchJson(tabId, url, options = {}) {
+  return fetchJsonInTab(tabId, url, {
     ...options,
     headers: {
       Accept: "application/json, text/plain, */*",
@@ -252,13 +302,9 @@ async function xkFetchJson(url, options = {}) {
       ...(options.headers || {}),
     },
   });
-  if (!resp.ok) {
-    throw new Error(`选课接口 HTTP ${resp.status}（请确认登录未过期）`);
-  }
-  return resp.json();
 }
 
-async function queryXkLessonsPage(studentId, turnId, pageNo, pageSize, canSelect) {
+async function queryXkLessonsPage(tabId, studentId, turnId, pageNo, pageSize, canSelect) {
   const url = `${XK_BASE_API}/query-lesson/${studentId}/${turnId}`;
   const payload = {
     turnId,
@@ -288,7 +334,7 @@ async function queryXkLessonsPage(studentId, turnId, pageNo, pageSize, canSelect
     sortField: "lesson",
     sortType: "ASC",
   };
-  const json = await xkFetchJson(url, {
+  const json = await xkFetchJson(tabId, url, {
     method: "POST",
     headers: { "Content-Type": "application/json;charset=UTF-8" },
     body: JSON.stringify(payload),
@@ -299,9 +345,9 @@ async function queryXkLessonsPage(studentId, turnId, pageNo, pageSize, canSelect
   return { pageNo, totalPages, lessons };
 }
 
-async function fetchAllXkLessons(studentId, turnId, canSelect, onProgress) {
+async function fetchAllXkLessons(tabId, studentId, turnId, canSelect, onProgress) {
   const pageSize = 500;
-  const first = await queryXkLessonsPage(studentId, turnId, 1, pageSize, canSelect);
+  const first = await queryXkLessonsPage(tabId, studentId, turnId, 1, pageSize, canSelect);
   const totalPages = Math.max(first.totalPages, 1);
   const pages = new Map([[1, first.lessons]]);
   let done = 1;
@@ -311,7 +357,7 @@ async function fetchAllXkLessons(studentId, turnId, canSelect, onProgress) {
     const tasks = [];
     for (let p = 2; p <= totalPages; p++) {
       tasks.push(async () => {
-        const res = await queryXkLessonsPage(studentId, turnId, p, pageSize, canSelect);
+        const res = await queryXkLessonsPage(tabId, studentId, turnId, p, pageSize, canSelect);
         pages.set(res.pageNo, res.lessons);
         done++;
         onProgress?.(done, totalPages);
@@ -338,10 +384,11 @@ async function handleFetchXk() {
   setProgress("xk", 8, true);
 
   try {
+    const tabId = await findSiteTab("https://xk.fudan.edu.cn/*", "xk.fudan.edu.cn（选课系统）");
     $("status-xk").textContent = "正在拉取个人培养方案与已选课程…";
     const [mpJson, selJson] = await Promise.all([
-      xkFetchJson(`${XK_BASE_API}/major-plan/${turnId}/${studentId}`),
-      xkFetchJson(`${XK_BASE_API}/selected-lessons/${turnId}/${studentId}`),
+      xkFetchJson(tabId, `${XK_BASE_API}/major-plan/${turnId}/${studentId}`),
+      xkFetchJson(tabId, `${XK_BASE_API}/selected-lessons/${turnId}/${studentId}`),
     ]);
     const planRows = flattenMajorPlan(mpJson?.data || {});
     const planMap = new Map();
@@ -357,12 +404,12 @@ async function handleFetchXk() {
     setProgress("xk", 25, true);
 
     $("status-xk").textContent = "正在拉取全校本学期全部开放教学班…";
-    const allLessons = await fetchAllXkLessons(studentId, turnId, null, (done, total) => {
+    const allLessons = await fetchAllXkLessons(tabId, studentId, turnId, null, (done, total) => {
       setProgress("xk", 25 + Math.round((done / total) * 40), true);
     });
 
     $("status-xk").textContent = "正在识别当前可选教学班…";
-    const selectableLessons = await fetchAllXkLessons(studentId, turnId, true, (done, total) => {
+    const selectableLessons = await fetchAllXkLessons(tabId, studentId, turnId, true, (done, total) => {
       setProgress("xk", 65 + Math.round((done / total) * 30), true);
     });
     const selectableIds = new Set(selectableLessons.map((x) => x.id).filter((x) => x !== undefined));
