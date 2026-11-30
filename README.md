@@ -1,6 +1,6 @@
 # Fudan Course Advisor（复旦大学 2+X 选课、评教与修读进度本地数据工具集）
 
-一套基于 **MIT 协议**开源的本地命令行工具集，用于打通 **复旦教学质量管理平台（`ce.fudan.edu.cn`）**、**复旦选课系统（`xk.fudan.edu.cn`）** 与 **复旦 ehall「2+X 方案审核」** 三个分散数据源，将评教、开放课表与修读进度统一聚合为本地结构化 CSV，减少选课期间跨系统查表成本，并可直接作为上下文供 AI 工具辅助选课与协调上课时间。
+一套基于 **MIT 协议**开源的本地选课数据工具集（提供 **Chrome / Edge 浏览器扩展** 与 **Python 命令行脚本** 两种使用方式），用于打通 **复旦教学质量管理平台（`ce.fudan.edu.cn`）**、**复旦选课系统（`xk.fudan.edu.cn`）** 与 **复旦 ehall「2+X 方案审核」** 三个分散数据源，将评教、开放课表与修读进度统一聚合为本地结构化 CSV，减少选课期间跨系统查表成本，并可直接作为上下文供 AI 工具辅助选课与协调上课时间。
 
 ### 核心功能
 
@@ -31,11 +31,11 @@ flowchart LR
 ```text
 fudan-course-advisor/
 ├── extension/                                         # Chrome / Edge 浏览器扩展（Manifest V3，免 Python 免 F12 抓包）
-│   ├── manifest.json                                  # 扩展清单（最小化复旦域名权限 + Side Panel）
-│   ├── background.js                                  # 后台 Service Worker（自动捕获选课 Authorization）
+│   ├── manifest.json                                  # 扩展清单（仅声明 4 个复旦必要域名权限）
+│   ├── background.js                                  # 后台 Service Worker（悬浮窗管理与自动捕获鉴权头）
 │   ├── content/                                       # 评教/选课页面静默捕获桥接脚本
-│   ├── core/                                          # 纯 JS AES-ECB、CSV、IndexedDB 缓存与匹配引擎
-│   └── sidepanel/                                     # 浏览器右侧常驻操作面板 UI
+│   ├── core/                                          # 纯 JS AES-ECB、CSV、IndexedDB 缓存与核心工具
+│   └── sidepanel/                                     # 可自由拖动的极简悬浮工具窗 UI
 ├── config/
 │   └── xk_auth.example.json                           # 选课系统鉴权配置模板（切勿提交真实凭据）
 ├── data/
@@ -59,23 +59,29 @@ fudan-course-advisor/
 
 ## 方式一：浏览器扩展（推荐，免 Python、免 F12 抓包）
 
-适合所有 Chrome / Edge 用户，**无需安装 Python 或打开开发者工具抓包**，所有数据保存在浏览器本地 IndexedDB 中，本学期采集一次后可反复调整条件毫秒级筛选。
+适合所有 Chrome / Edge 用户，**无需安装 Python 或打开开发者工具抓包**。采用可自由拖动的极简悬浮工具窗，采集的数据仅缓存在浏览器本地 IndexedDB 中，可一键导出全部 UTF-8 BOM CSV 文件交由 AI 工具分析，或配合下方 Python 匹配脚本使用。
 
 ### 1. 安装扩展（约 30 秒）
 
-1. 从本仓库 Releases 下载 `fudan-course-advisor-extension.zip` 并解压（或直接克隆仓库使用 `extension/` 目录；也可运行 `python scripts/build_extension.py` 自行打包）。
+1. 从 [GitHub Releases](https://github.com/Alton-90/fudan-course-advisor/releases/latest) 直接下载最新扩展包 [**`fudan-course-advisor-extension.zip`**](https://github.com/Alton-90/fudan-course-advisor/releases/latest/download/fudan-course-advisor-extension.zip) 并解压（或直接克隆本仓库使用 `extension/` 目录；也可运行 `python scripts/build_extension.py` 自行打包）。
 2. 在 Edge 打开 `edge://extensions`（或在 Chrome 打开 `chrome://extensions`）。
-3. 开启页面右上角/左侧的 **「开发人员模式」**。
+3. 开启页面中的 **「开发人员模式」**。
 4. 点击 **「加载解压缩的扩展」**，选中解压后的文件夹（包含 `manifest.json` 的目录）。
 
 ### 2. 使用流程
 
-点击浏览器工具栏的扩展图标打开可自由拖动的极简悬浮工具窗，按面板中的 4 步依次操作：
+点击浏览器工具栏的扩展图标打开可自由拖动的悬浮工具窗，按面板中的 4 步依次操作：
 
-1. **评教数据**：点击「打开评教页」登录 `ce.fudan.edu.cn`，勾选学期点一次「查询」→ 扩展自动捕获查询参数后点击 **「一键拉取评教」**。
-2. **开放课表与培养方案**：点击「打开选课页」进入本学期选课轮次 → 扩展自动识别 `studentId`、`turnId` 与 `Authorization` 后点击 **「一键拉取课表与方案」**。
-3. **2+X 方案审核**：打开「复旦 ehall → 培养方案完成情况 → 2+X方案审核」并展开各模块 → 点击 **「提取当前页审核表」**。
-4. **导出原始采集数据 CSV**：点击 **「一键导出」**，即可将已采集的评教、开放课表、培养方案与 2+X 审核表 CSV 一次性保存到本地，直接发给任意 AI 工具辅助选课与协调上课时间，或配合下方 Python 匹配脚本使用。
+1. **评教数据**：点击「打开评教页」登录 `ce.fudan.edu.cn`，勾选学期点一次「查询」→ 待状态变为「参数就绪」后点击 **「一键拉取评教」**。
+2. **开放课表与培养方案**：点击「打开选课页」进入本学期选课轮次 → 待状态变为「会话就绪」后点击 **「一键拉取课表与方案」**。
+3. **2+X 方案审核表**：点击「打开 ehall」进入 `复旦 ehall → 培养方案完成情况 → 2+X方案审核` 并展开各折叠模块 → 点击 **「提取当前页审核表」**。
+4. **导出原始采集数据 CSV**：点击 **「一键导出」**，浏览器将自动把已采集的 4 份 UTF-8 BOM 表格保存至本地「下载」目录：
+   - `fudan_ce_cached.csv`（全校评教数据）
+   - `fudan_xk_open_courses.csv`（本学期开放课表）
+   - `fudan_xk_major_plan.csv`（个人培养方案）
+   - `2plusX_audit.csv`（2+X 方案审核表）
+
+导出后可直接将文件上传给任意 AI 工具辅助选课与排课协调，也可随时点击窗口右上角 **「清空缓存」** 删除全部本地缓存与凭据。
 
 ---
 
@@ -141,6 +147,7 @@ python scripts/match_missing_courses.py --audit data/private/2plusX_audit.csv --
 ## 隐私与合规声明
 
 - 本仓库**不包含**任何个人学号、姓名、成绩单、培养方案进度、登录凭据（Token/Cookie）以及校内教师评教数据。
+- 浏览器扩展严格遵循最小权限原则，仅声明 `ce.fudan.edu.cn`、`xk.fudan.edu.cn`、`fdjwgl.fudan.edu.cn`、`ehall.fudan.edu.cn` 四个必要域名，不向任何第三方服务器发送请求；所有采集数据均仅保存在本机浏览器 IndexedDB 中，可随时点击「清空缓存」彻底清除。
 - `.gitignore` 已默认屏蔽 `config/xk_auth.json`、`config/raw_payload.txt`、`data/private/` 与 `output/`，请勿手动强制提交个人数据或校内非公开评教数据至公开仓库。
 - 本项目仅用于个人学习与选课辅助，不包含任何自动抢课/高频压测功能，请遵守学校网络与信息安全相关规定，合理控制请求频率。
 
