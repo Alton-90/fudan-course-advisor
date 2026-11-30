@@ -31,7 +31,7 @@
     return out;
   }
 
-  function notifyPayload(body, headers) {
+  function notifyPayload(body, headers, url) {
     if (typeof body !== "string") return;
     const trimmed = body.trim();
     if (trimmed.length < 32) return;
@@ -41,12 +41,13 @@
         type: "CE_PAYLOAD",
         rawPayload: trimmed,
         headers: filterHeaders(headers),
+        apiUrl: url || "",
       },
       window.location.origin
     );
   }
 
-  // 1. 监听 XMLHttpRequest（同时记录原始请求头）
+  // 1. 监听 XMLHttpRequest（同时记录原始请求头与 URL）
   const origOpen = XMLHttpRequest.prototype.open;
   const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
   const origSend = XMLHttpRequest.prototype.send;
@@ -68,7 +69,8 @@
   XMLHttpRequest.prototype.send = function (body) {
     try {
       if (this.__fcaUrl && this.__fcaUrl.includes(TARGET_PATH) && typeof body === "string") {
-        notifyPayload(body, this.__fcaHeaders);
+        const fullUrl = new URL(this.__fcaUrl, window.location.href).href;
+        notifyPayload(body, this.__fcaHeaders, fullUrl);
       }
     } catch {
       // 忽略异常，不影响页面正常请求
@@ -76,22 +78,26 @@
     return origSend.call(this, body);
   };
 
-  // 2. 监听 fetch
+  // 2. 监听 fetch（保留原始引用供扩展自身请求调用，避免循环捕获）
   if (typeof window.fetch === "function") {
     const origFetch = window.fetch;
+    window.__FCA_ORIG_FETCH__ = origFetch;
     window.fetch = function (input, init) {
       try {
-        const url = typeof input === "string" ? input : input?.url || "";
-        if (url.includes(TARGET_PATH) && init && typeof init.body === "string") {
-          const hdrs = {};
-          if (init.headers instanceof Headers) {
-            init.headers.forEach((v, k) => {
-              hdrs[k] = v;
-            });
-          } else if (init.headers && typeof init.headers === "object") {
-            Object.assign(hdrs, init.headers);
+        if (!init?.__fcaInternal) {
+          const url = typeof input === "string" ? input : input?.url || "";
+          if (url.includes(TARGET_PATH) && init && typeof init.body === "string") {
+            const hdrs = {};
+            if (init.headers instanceof Headers) {
+              init.headers.forEach((v, k) => {
+                hdrs[k] = v;
+              });
+            } else if (init.headers && typeof init.headers === "object") {
+              Object.assign(hdrs, init.headers);
+            }
+            const fullUrl = new URL(url, window.location.href).href;
+            notifyPayload(init.body, hdrs, fullUrl);
           }
-          notifyPayload(init.body, hdrs);
         }
       } catch {
         // 忽略异常

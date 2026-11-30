@@ -107,8 +107,9 @@ async function fetchJsonInTab(tabId, url, fetchOptions = {}) {
           seenLower.add(lk);
           normHeaders[k] = v;
         }
-        const resp = await fetch(reqUrl, {
-          credentials: "include",
+        const fetchFn = window.__FCA_ORIG_FETCH__ || window.fetch;
+        const resp = await fetchFn(reqUrl, {
+          credentials: opts.credentials || "include",
           ...opts,
           headers: normHeaders,
         });
@@ -235,19 +236,40 @@ async function fetchCePage(tabId, baseObj, salt, pageIndex, pageSize, maxRetries
   const encBody = encryptCePayload(reqObj, salt);
 
   let lastErr = null;
+  const targetUrl = capturedState.ceApiUrl || CE_API_URL;
   const mergedHeaders = {
+    ...(capturedState.ceHeaders || {}),
+    ...(capturedState.ceWebHeaders || {}),
     accept: "application/json",
     "content-type": "application/json; charset=utf-8",
-    ...(capturedState.ceWebHeaders || {}),
-    ...(capturedState.ceHeaders || {}),
   };
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
-      const data = await fetchJsonInTab(tabId, CE_API_URL, {
-        method: "POST",
-        headers: mergedHeaders,
-        body: encBody,
-      });
+      let data;
+      try {
+        // 优先使用同源完整请求头 + Cookie
+        data = await fetchJsonInTab(tabId, targetUrl, {
+          method: "POST",
+          credentials: "include",
+          headers: mergedHeaders,
+          body: encBody,
+        });
+      } catch (err1) {
+        // 若遇 403，自动回退为与 download_fudan_ce.py 完全一致的无 Cookie 极简请求模式重试
+        if (String(err1?.message || "").includes("HTTP 403")) {
+          data = await fetchJsonInTab(tabId, targetUrl, {
+            method: "POST",
+            credentials: "omit",
+            headers: {
+              accept: "application/json",
+              "content-type": "application/json; charset=utf-8",
+            },
+            body: encBody,
+          });
+        } else {
+          throw err1;
+        }
+      }
       if (!data.Success) {
         throw new Error(data.Message || `Status=${data.Status}`);
       }

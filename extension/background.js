@@ -90,6 +90,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.headers && Object.keys(message.headers).length > 0) {
       patch.ceHeaders = message.headers;
     }
+    if (message.apiUrl) {
+      patch.ceApiUrl = message.apiUrl;
+    }
     mergeCapturedState(patch)
       .then((state) => sendResponse({ ok: true, state }))
       .catch((err) => sendResponse({ ok: false, error: String(err) }));

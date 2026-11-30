@@ -12,6 +12,7 @@
         type: "FCA_CE_PAYLOAD_CAPTURED",
         rawPayload: data.rawPayload,
         headers: data.headers || {},
+        apiUrl: data.apiUrl || "",
       })
       .catch(() => {});
   });

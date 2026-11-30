@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Fudan Course Advisor（复旦选课顾问）",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "复旦大学 2+X 选课、评教与修读进度本地数据工具集：免抓包一键采集评教、课表与 2+X 审核表，本地匹配高分缺口课程并导出给 AI 辅助排课。",
   "icons": {
     "16": "icons/icon16.png",
