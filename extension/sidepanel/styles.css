@@ -1,26 +1,35 @@
-/* Google Material Design 3 极简克制风格 */
+/* Google Material 3 (Workspace / Gemini) 低饱和淡雅质感配色 */
 :root {
   --surface: #ffffff;
-  --surface-subtle: #f8f9fa;
-  --surface-hover: #f1f3f4;
-  --outline: #dadce0;
-  --outline-light: #e8eaed;
+  --surface-tint: #f8fafd;
+  --surface-hover: #f0f4f9;
+  --outline: #dde3ea;
+  --outline-soft: #edf1f6;
 
-  --on-surface: #202124;
-  --on-surface-muted: #5f6368;
+  --on-surface: #1f1f1f;
+  --on-surface-muted: #5e6368;
 
-  --google-blue: #1a73e8;
-  --google-blue-hover: #1557b0;
-  --google-blue-soft: #e8f0fe;
+  /* MD3 浅雾蓝 Tonal（步骤 1-3 主操作） */
+  --tonal-bg: #eef3fc;
+  --tonal-hover: #dfe9fa;
+  --tonal-text: #1b56b5;
 
-  --ok-bg: #e6f4ea;
-  --ok-text: #137333;
-  --warn-bg: #fef7e0;
-  --warn-text: #b06000;
-  --idle-bg: #f1f3f4;
-  --idle-text: #5f6368;
-  --err-bg: #fce8e6;
-  --err-text: #c5221f;
+  /* MD3 柔雾天蓝 Tonal（第 4 步最终导出焦点，仿 Google Drive / Gmail） */
+  --cta-bg: #c2e7ff;
+  --cta-hover: #aeddfc;
+  --cta-text: #001d35;
+
+  --disabled-bg: #f1f3f4;
+  --disabled-text: #9aa0a6;
+
+  --ok-bg: #e8f5ec;
+  --ok-text: #1e6b3b;
+  --warn-bg: #fef6e4;
+  --warn-text: #9a5b13;
+  --idle-bg: #f2f4f7;
+  --idle-text: #6c727a;
+  --err-bg: #fcebea;
+  --err-text: #b3261e;
 }
 
 * {
@@ -50,14 +59,14 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 6px 16px;
-  background: var(--surface-subtle);
-  border-bottom: 1px solid var(--outline-light);
+  background: var(--surface-tint);
+  border-bottom: 1px solid var(--outline-soft);
 }
 
 .ver-tag {
   font-size: 11px;
   font-weight: 500;
-  color: var(--on-surface-muted);
+  color: #80868b;
   letter-spacing: 0.2px;
 }
 
@@ -67,7 +76,7 @@ body {
   color: var(--on-surface-muted);
   font-size: 12px;
   font-weight: 500;
-  padding: 4px 8px;
+  padding: 4px 10px;
   border-radius: 9999px;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
@@ -81,14 +90,14 @@ body {
 .toast {
   margin: 10px 16px 0;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-size: 12px;
   font-weight: 500;
 }
 
 .toast.info {
-  background: var(--google-blue-soft);
-  color: var(--google-blue-hover);
+  background: var(--tonal-bg);
+  color: var(--tonal-text);
 }
 
 .toast.ok {
@@ -111,11 +120,11 @@ body {
 }
 
 .step-row {
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--outline-light);
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--outline-soft);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 9px;
 }
 
 .step-row:last-child {
@@ -123,7 +132,7 @@ body {
 }
 
 .step-export {
-  background: var(--surface-subtle);
+  background: var(--surface-tint);
   padding: 14px 16px 16px;
 }
 
@@ -145,7 +154,7 @@ body {
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 1.5px solid var(--outline);
+  background: var(--surface-hover);
   color: var(--on-surface-muted);
   font-size: 11px;
   font-weight: 600;
@@ -158,8 +167,8 @@ body {
 .step-index-strong {
   width: 22px;
   height: 22px;
-  border-color: var(--on-surface);
-  color: var(--on-surface);
+  background: var(--cta-bg);
+  color: var(--cta-text);
   font-size: 12px;
 }
 
@@ -171,7 +180,7 @@ body {
 }
 
 .export-heading {
-  font-size: 15.5px !important;
+  font-size: 15px !important;
   font-weight: 600 !important;
   color: var(--on-surface);
 }
@@ -206,8 +215,8 @@ body {
 }
 
 .progress-track {
-  height: 4px;
-  background: var(--google-blue-soft);
+  height: 3px;
+  background: var(--tonal-bg);
   border-radius: 9999px;
   overflow: hidden;
 }
@@ -215,7 +224,7 @@ body {
 .progress-fill {
   height: 100%;
   width: 0%;
-  background: var(--google-blue);
+  background: #669df6;
   transition: width 0.2s ease;
 }
 
@@ -245,44 +254,45 @@ body {
 
 .btn-outlined {
   background: var(--surface);
-  color: var(--on-surface);
+  color: #444746;
   border: 1px solid var(--outline);
 }
 
 .btn-outlined:hover:not(:disabled) {
   background: var(--surface-hover);
-  border-color: #bdc1c6;
+  border-color: #c7d0db;
 }
 
 .btn-filled {
   flex: 1;
   border: none;
-  background: var(--google-blue);
-  color: #ffffff;
+  background: var(--tonal-bg);
+  color: var(--tonal-text);
+  font-weight: 600;
 }
 
 .btn-filled:hover:not(:disabled) {
-  background: var(--google-blue-hover);
-  box-shadow: 0 1px 3px rgba(26, 115, 232, 0.3);
+  background: var(--tonal-hover);
 }
 
 .btn-filled:disabled {
-  background: var(--outline-light);
-  color: #80868b;
+  background: var(--disabled-bg);
+  color: var(--disabled-text);
+  font-weight: 500;
 }
 
 .btn-export-main {
   flex: 1;
   height: 38px;
   border: none;
-  background: var(--on-surface);
-  color: #ffffff;
+  background: var(--cta-bg);
+  color: var(--cta-text);
   font-size: 14px;
   font-weight: 600;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
 }
 
 .btn-export-main:hover:not(:disabled) {
-  background: #3c4043;
-  box-shadow: 0 1px 3px rgba(32, 33, 36, 0.25);
+  background: var(--cta-hover);
+  box-shadow: 0 1px 2px rgba(0, 29, 53, 0.08);
 }
