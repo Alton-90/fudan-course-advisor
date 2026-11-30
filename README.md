@@ -63,10 +63,12 @@ fudan-course-advisor/
 
 ### 1. 安装扩展（约 30 秒）
 
-1. 从 [GitHub Releases](https://github.com/Alton-90/fudan-course-advisor/releases/latest) 直接下载最新扩展包 [**`fudan-course-advisor-extension.zip`**](https://github.com/Alton-90/fudan-course-advisor/releases/latest/download/fudan-course-advisor-extension.zip) 并解压（或直接克隆本仓库使用 `extension/` 目录；也可运行 `python scripts/build_extension.py` 自行打包）。
+1. 从 [GitHub Releases](https://github.com/Alton-90/fudan-course-advisor/releases/latest) 下载 [**`fudan-course-advisor-extension.zip`**](https://github.com/Alton-90/fudan-course-advisor/releases/latest/download/fudan-course-advisor-extension.zip)，右键将其解压到同名文件夹 **`fudan-course-advisor-extension`**（也可直接克隆仓库，或运行 `python scripts/build_extension.py` 自行打包）。
 2. 在 Edge 打开 `edge://extensions`（或在 Chrome 打开 `chrome://extensions`）。
 3. 开启页面中的 **「开发人员模式」**。
-4. 点击 **「加载解压缩的扩展」**，选中解压后的文件夹（包含 `manifest.json` 的目录）。
+4. 点击 **「加载解压缩的扩展」**，选择对应文件夹：
+   - **下载压缩包解压的用户**：选中解压得到的 **`fudan-course-advisor-extension`** 文件夹（打开它第一层即可直接看到 `manifest.json`、`background.js` 等文件；切勿选中 `sidepanel`、`core` 等子目录，若解压工具多套了一层同名目录则选直接包含 `manifest.json` 的那一层）；
+   - **克隆本仓库的用户**：选中仓库内的 **`fudan-course-advisor/extension`** 文件夹（不要选最外层的 `fudan-course-advisor`）。
 
 ### 2. 使用流程
 
