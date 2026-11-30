@@ -552,7 +552,7 @@ async function handleExtractAudit() {
   }
 }
 
-// ================= Step 4: 导出原始数据 CSV =================
+// ================= Step 4: 一键导出原始数据 CSV =================
 
 async function handleExportAllRaw() {
   const [ce, open, plan, audit] = await Promise.all([
@@ -562,29 +562,33 @@ async function handleExportAllRaw() {
     loadDataset("auditCsv"),
   ]);
 
-  let count = 0;
+  const files = [];
   if (ce?.value?.length) {
-    triggerDownload(toCsvString(ce.value), "fudan_ce_cached.csv");
-    count++;
+    files.push({ content: toCsvString(ce.value), name: "fudan_ce_cached.csv" });
   }
   if (open?.value?.length) {
-    triggerDownload(toCsvString(open.value), "fudan_xk_open_courses.csv");
-    count++;
+    files.push({ content: toCsvString(open.value), name: "fudan_xk_open_courses.csv" });
   }
   if (plan?.value?.length) {
-    triggerDownload(toCsvString(plan.value), "fudan_xk_major_plan.csv");
-    count++;
+    files.push({ content: toCsvString(plan.value), name: "fudan_xk_major_plan.csv" });
   }
   if (audit?.value) {
-    triggerDownload(audit.value, "2plusX_audit.csv");
-    count++;
+    files.push({ content: audit.value, name: "2plusX_audit.csv" });
   }
 
-  if (count === 0) {
+  if (files.length === 0) {
     showToast("本地暂无已采集的数据，请先完成第 1–3 步。", "err");
-  } else {
-    showToast(`已导出 ${count} 个 CSV 文件到浏览器「下载」文件夹。`, "ok");
+    return;
   }
+
+  // 分批间隔触发下载，避免浏览器拦截连续多个文件下载
+  for (let i = 0; i < files.length; i++) {
+    triggerDownload(files[i].content, files[i].name);
+    if (i < files.length - 1) {
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+  showToast(`已一键导出 ${files.length} 个 CSV 文件到浏览器「下载」文件夹。`, "ok");
 }
 
 // ================= 事件绑定 =================
@@ -603,31 +607,6 @@ function bindEvents() {
   $("btn-fetch-ce").addEventListener("click", handleFetchCe);
   $("btn-fetch-xk").addEventListener("click", handleFetchXk);
   $("btn-extract-audit").addEventListener("click", handleExtractAudit);
-
-  $("btn-raw-ce").addEventListener("click", async () => {
-    const rec = await loadDataset("ceRows");
-    if (!rec?.value?.length) return showToast("本地暂无评教数据，请先完成第 1 步。", "err");
-    triggerDownload(toCsvString(rec.value), "fudan_ce_cached.csv");
-    showToast("已导出评教 CSV", "ok");
-  });
-  $("btn-raw-open").addEventListener("click", async () => {
-    const rec = await loadDataset("openRows");
-    if (!rec?.value?.length) return showToast("本地暂无开放课表数据，请先完成第 2 步。", "err");
-    triggerDownload(toCsvString(rec.value), "fudan_xk_open_courses.csv");
-    showToast("已导出开放课表 CSV", "ok");
-  });
-  $("btn-raw-plan").addEventListener("click", async () => {
-    const rec = await loadDataset("planRows");
-    if (!rec?.value?.length) return showToast("本地暂无培养方案数据，请先完成第 2 步。", "err");
-    triggerDownload(toCsvString(rec.value), "fudan_xk_major_plan.csv");
-    showToast("已导出培养方案 CSV", "ok");
-  });
-  $("btn-raw-audit").addEventListener("click", async () => {
-    const rec = await loadDataset("auditCsv");
-    if (!rec?.value) return showToast("本地暂无 2+X 审核表数据，请先完成第 3 步。", "err");
-    triggerDownload(rec.value, "2plusX_audit.csv");
-    showToast("已导出 2+X 审核表 CSV", "ok");
-  });
   $("btn-raw-all").addEventListener("click", handleExportAllRaw);
 
   $("btn-clear-all").addEventListener("click", async () => {

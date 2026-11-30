@@ -35,10 +35,9 @@ body {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
-  color: #fff;
-  padding: 10px 14px;
-  box-shadow: 0 2px 8px rgba(30, 58, 138, 0.2);
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
+  padding: 8px 12px;
 }
 
 .header-main {
@@ -48,20 +47,10 @@ body {
   gap: 8px;
 }
 
-.subtitle {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 500;
-  opacity: 0.96;
-}
-
 .ver-tag {
-  display: inline-block;
-  margin-left: 4px;
-  font-size: 10.5px;
-  padding: 0 5px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
 }
 
 .container {
@@ -115,7 +104,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .step-title {
@@ -147,7 +136,7 @@ body {
 
 .card h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 
@@ -186,13 +175,6 @@ body {
   color: var(--muted);
 }
 
-code {
-  background: #f3f4f6;
-  padding: 1px 4px;
-  border-radius: 4px;
-  font-size: 11px;
-}
-
 .status-box {
   background: #f9fafb;
   border: 1px solid var(--border);
@@ -223,12 +205,6 @@ code {
   display: flex;
   gap: 8px;
   align-items: center;
-}
-
-.export-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 
 .btn {
@@ -264,8 +240,9 @@ code {
   background: var(--accent);
   color: #fff;
   flex: 1;
-  padding: 9px 12px;
-  font-size: 13.5px;
+  padding: 11px 14px;
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .btn-accent:hover:not(:disabled) {
@@ -281,26 +258,13 @@ code {
   background: #e0e7ff;
 }
 
-.btn-export {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
-  padding: 10px 12px;
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.btn-export:hover:not(:disabled) {
-  background: #dbeafe;
-}
-
 .btn-ghost {
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
+  background: #f3f4f6;
+  color: #4b5563;
 }
 
 .btn-ghost:hover {
-  background: rgba(255, 255, 255, 0.26);
+  background: #e5e7eb;
 }
 
 .btn-xs {

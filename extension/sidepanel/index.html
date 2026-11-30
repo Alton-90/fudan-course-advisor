@@ -9,13 +9,12 @@
 <body>
   <header class="app-header">
     <div class="header-main">
-      <p class="subtitle">纯本地运行 · 不上传隐私 · 无抢课功能 <span class="ver-tag">v1.0.2</span></p>
+      <span class="ver-tag">v1.0.3</span>
       <button id="btn-clear-all" class="btn btn-ghost btn-xs" title="清空所有本地缓存与捕获凭据">清空缓存</button>
     </div>
   </header>
 
   <main class="container">
-    <!-- 全局提示栏 -->
     <div id="toast" class="toast hidden"></div>
 
     <!-- Step 1: 评教数据 -->
@@ -23,13 +22,10 @@
       <div class="card-head">
         <div class="step-title">
           <span class="step-num">1</span>
-          <h2>评教数据（ce.fudan.edu.cn）</h2>
+          <h2>评教数据</h2>
         </div>
         <span id="badge-ce" class="badge badge-idle">未采集</span>
       </div>
-      <p class="hint">
-        登录评教平台 → 进入「全校期末评教结果」→ 勾选学期并点一次「查询」，扩展将自动捕获请求参数。
-      </p>
       <div id="status-ce" class="status-box">等待自动捕获查询参数…</div>
       <div class="progress-wrap hidden" id="progress-ce-wrap">
         <div class="progress-bar" id="progress-ce-bar"></div>
@@ -40,18 +36,15 @@
       </div>
     </section>
 
-    <!-- Step 2: 选课系统 -->
+    <!-- Step 2: 开放课表与培养方案 -->
     <section class="card" id="card-xk">
       <div class="card-head">
         <div class="step-title">
           <span class="step-num">2</span>
-          <h2>开放课表与培养方案（xk.fudan.edu.cn）</h2>
+          <h2>开放课表与培养方案</h2>
         </div>
         <span id="badge-xk" class="badge badge-idle">未采集</span>
       </div>
-      <p class="hint">
-        登录选课系统并进入当前选课轮次页面，扩展将自动识别 <code>studentId</code>、<code>turnId</code> 与 <code>Authorization</code>。
-      </p>
       <div id="status-xk" class="status-box">等待自动识别选课会话…</div>
       <div class="progress-wrap hidden" id="progress-xk-wrap">
         <div class="progress-bar" id="progress-xk-bar"></div>
@@ -62,18 +55,16 @@
       </div>
     </section>
 
-    <!-- Step 3: 2+X 方案审核 -->
+    <!-- Step 3: 2+X 方案审核表 -->
     <section class="card" id="card-audit">
       <div class="card-head">
         <div class="step-title">
           <span class="step-num">3</span>
-          <h2>2+X 方案审核表（复旦 ehall）</h2>
+          <h2>2+X 方案审核表</h2>
         </div>
         <span id="badge-audit" class="badge badge-idle">未采集</span>
       </div>
-      <p class="hint">
-        进入「复旦 ehall → 培养方案完成情况 → 2+X方案审核」并展开各折叠模块后，点击下方按钮自动提取。
-      </p>
+      <p class="hint">复旦 ehall → 培养方案完成情况 → 2+X方案审核</p>
       <div id="status-audit" class="status-box">尚未提取 2+X 审核表</div>
       <div class="btn-row">
         <button id="btn-open-ehall" class="btn btn-secondary">打开 ehall</button>
@@ -81,7 +72,7 @@
       </div>
     </section>
 
-    <!-- Step 4: 导出原始采集数据 CSV -->
+    <!-- Step 4: 导出数据 -->
     <section class="card card-export" id="card-export">
       <div class="card-head">
         <div class="step-title">
@@ -89,17 +80,8 @@
           <h2 class="export-heading">导出原始采集数据 CSV</h2>
         </div>
       </div>
-      <p class="hint">
-        下载 UTF-8 BOM 编码的 CSV 表格到本地「下载」文件夹，可直接发给任意 AI 工具辅助选课与协调上课时间。
-      </p>
-      <div class="export-grid">
-        <button id="btn-raw-ce" class="btn btn-export">评教 CSV</button>
-        <button id="btn-raw-open" class="btn btn-export">开放课表 CSV</button>
-        <button id="btn-raw-plan" class="btn btn-export">培养方案 CSV</button>
-        <button id="btn-raw-audit" class="btn btn-export">2+X 审核表 CSV</button>
-      </div>
-      <div class="btn-row" style="margin-top: 8px;">
-        <button id="btn-raw-all" class="btn btn-accent">一键导出全部已采集 CSV</button>
+      <div class="btn-row">
+        <button id="btn-raw-all" class="btn btn-accent">一键导出</button>
       </div>
     </section>
   </main>
