@@ -35,7 +35,39 @@ function showToast(msg, type = "info") {
 function setBadge(id, text, kind) {
   const el = $(id);
   el.textContent = text;
-  el.className = `badge badge-${kind}`;
+  el.className = `chip chip-${kind}`;
+}
+
+/**
+ * 自动调整独立悬浮窗高度以精准贴合内容，消除底部空白留白。
+ */
+async function fitWindowHeight() {
+  try {
+    const win = await chrome.windows.getCurrent();
+    if (!win || win.type !== "popup" || !win.id) return;
+    const chromeFrameHeight = Math.max(0, win.height - window.innerHeight);
+    const contentHeight = document.querySelector(".app-shell")?.scrollHeight || document.body.scrollHeight;
+    const targetHeight = Math.min(Math.max(contentHeight + chromeFrameHeight + 2, 360), 760);
+    if (Math.abs(win.height - targetHeight) > 4) {
+      await chrome.windows.update(win.id, { height: Math.round(targetHeight) });
+    }
+  } catch {
+    // 忽略窗口尺寸调整异常
+  }
+}
+
+/**
+ * 在主浏览器普通窗口（非迷你悬浮窗）中打开目标网址，或复用已有标签页。
+ */
+async function openInNormalBrowser(url) {
+  const normalWindows = await chrome.windows.getAll({ windowTypes: ["normal"] });
+  const targetWin = normalWindows.find((w) => w.focused) || normalWindows[0];
+  if (targetWin?.id) {
+    await chrome.tabs.create({ windowId: targetWin.id, url, active: true });
+    await chrome.windows.update(targetWin.id, { focused: true }).catch(() => {});
+  } else {
+    await chrome.tabs.create({ url });
+  }
 }
 
 function setProgress(prefix, pct, show = true) {
@@ -175,7 +207,7 @@ function renderCapturedHints() {
       const sems = obj?.RequestParams?.Semesters || [];
       $("status-ce").textContent = `已自动捕获查询参数，目标学期：${sems.length ? sems.join(", ") : "默认"}`;
       $("btn-fetch-ce").disabled = false;
-      if ($("badge-ce").classList.contains("badge-idle")) {
+      if ($("badge-ce").classList.contains("chip-idle")) {
         setBadge("badge-ce", "参数就绪", "ready");
       }
     } catch {
@@ -188,12 +220,13 @@ function renderCapturedHints() {
     const tokenPreview = `${xkAuthorization.slice(0, 14)}…`;
     $("status-xk").textContent = `已识别会话：studentId=${xkStudentId}, turnId=${xkTurnId}, Token=${tokenPreview}`;
     $("btn-fetch-xk").disabled = false;
-    if ($("badge-xk").classList.contains("badge-idle")) {
+    if ($("badge-xk").classList.contains("chip-idle")) {
       setBadge("badge-xk", "会话就绪", "ready");
     }
   } else if (xkStudentId || xkTurnId || xkAuthorization) {
     $("status-xk").textContent = `部分就绪（studentId=${xkStudentId || "待获取"}, turnId=${xkTurnId || "待获取"}, Token=${xkAuthorization ? "已获取" : "待获取"}），请在选课页点一次查询或刷新。`;
   }
+  fitWindowHeight();
 }
 
 async function restoreCachedDatasets() {
@@ -521,16 +554,22 @@ function extractTablesFromDom() {
 
 async function handleExtractAudit() {
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab || !tab.id) {
-      throw new Error("未找到当前活跃标签页");
+    // 优先在主浏览器窗口查找活跃的复旦教务标签页，避免选中悬浮窗自身
+    let targetTab = null;
+    const activeNormalTabs = await chrome.tabs.query({ active: true, windowType: "normal" });
+    targetTab = activeNormalTabs.find((t) => /fudan\.edu\.cn/.test(t.url || "")) || null;
+    if (!targetTab) {
+      const auditTabs = await chrome.tabs.query({
+        url: ["https://fdjwgl.fudan.edu.cn/*", "https://ehall.fudan.edu.cn/*"],
+      });
+      targetTab = auditTabs.find((t) => /fdjwgl\.fudan\.edu\.cn/.test(t.url || "")) || auditTabs[0] || null;
     }
-    if (!/fudan\.edu\.cn/.test(tab.url || "")) {
-      throw new Error("请先切换到复旦教务「2+X 方案审核」页面再点击提取");
+    if (!targetTab || !targetTab.id) {
+      throw new Error("未检测到已打开的复旦教务「2+X 方案审核」页面，请先在浏览器中打开该页面。");
     }
 
     const injected = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target: { tabId: targetTab.id },
       func: extractTablesFromDom,
     });
     const payload = injected?.[0]?.result;
@@ -595,13 +634,13 @@ async function handleExportAllRaw() {
 
 function bindEvents() {
   $("btn-open-ce").addEventListener("click", () => {
-    chrome.tabs.create({ url: "https://ce.fudan.edu.cn/" });
+    openInNormalBrowser("https://ce.fudan.edu.cn/");
   });
   $("btn-open-xk").addEventListener("click", () => {
-    chrome.tabs.create({ url: "https://xk.fudan.edu.cn/course-selection/" });
+    openInNormalBrowser("https://xk.fudan.edu.cn/course-selection/");
   });
   $("btn-open-ehall").addEventListener("click", () => {
-    chrome.tabs.create({ url: "https://ehall.fudan.edu.cn/" });
+    openInNormalBrowser("https://ehall.fudan.edu.cn/");
   });
 
   $("btn-fetch-ce").addEventListener("click", handleFetchCe);
@@ -636,6 +675,11 @@ async function init() {
   bindEvents();
   await restoreCachedDatasets();
   await refreshCapturedState();
+  await fitWindowHeight();
+  const shell = document.querySelector(".app-shell");
+  if (shell && typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(() => fitWindowHeight()).observe(shell);
+  }
 }
 
 init();

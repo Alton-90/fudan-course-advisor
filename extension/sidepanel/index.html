@@ -7,84 +7,84 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="app-header">
-    <div class="header-main">
-      <span class="ver-tag">v1.0.3</span>
-      <button id="btn-clear-all" class="btn btn-ghost btn-xs" title="清空所有本地缓存与捕获凭据">清空缓存</button>
+  <div class="app-shell">
+    <div class="top-bar">
+      <span class="ver-tag">v1.0.4</span>
+      <button id="btn-clear-all" class="btn-text" title="清空所有本地缓存与捕获凭据">清空缓存</button>
     </div>
-  </header>
 
-  <main class="container">
     <div id="toast" class="toast hidden"></div>
 
-    <!-- Step 1: 评教数据 -->
-    <section class="card" id="card-ce">
-      <div class="card-head">
-        <div class="step-title">
-          <span class="step-num">1</span>
-          <h2>评教数据</h2>
+    <main class="steps">
+      <!-- Step 1: 评教数据 -->
+      <section class="step-row" id="card-ce">
+        <div class="row-head">
+          <div class="step-title">
+            <span class="step-index">1</span>
+            <h2>评教数据</h2>
+          </div>
+          <span id="badge-ce" class="chip chip-idle">未采集</span>
         </div>
-        <span id="badge-ce" class="badge badge-idle">未采集</span>
-      </div>
-      <div id="status-ce" class="status-box">等待自动捕获查询参数…</div>
-      <div class="progress-wrap hidden" id="progress-ce-wrap">
-        <div class="progress-bar" id="progress-ce-bar"></div>
-      </div>
-      <div class="btn-row">
-        <button id="btn-open-ce" class="btn btn-secondary">打开评教页</button>
-        <button id="btn-fetch-ce" class="btn btn-primary" disabled>一键拉取评教</button>
-      </div>
-    </section>
+        <div id="status-ce" class="status-line">等待自动捕获查询参数…</div>
+        <div class="progress-track hidden" id="progress-ce-wrap">
+          <div class="progress-fill" id="progress-ce-bar"></div>
+        </div>
+        <div class="actions">
+          <button id="btn-open-ce" class="btn btn-outlined">打开评教页</button>
+          <button id="btn-fetch-ce" class="btn btn-filled" disabled>一键拉取评教</button>
+        </div>
+      </section>
 
-    <!-- Step 2: 开放课表与培养方案 -->
-    <section class="card" id="card-xk">
-      <div class="card-head">
-        <div class="step-title">
-          <span class="step-num">2</span>
-          <h2>开放课表与培养方案</h2>
+      <!-- Step 2: 开放课表与培养方案 -->
+      <section class="step-row" id="card-xk">
+        <div class="row-head">
+          <div class="step-title">
+            <span class="step-index">2</span>
+            <h2>开放课表与培养方案</h2>
+          </div>
+          <span id="badge-xk" class="chip chip-idle">未采集</span>
         </div>
-        <span id="badge-xk" class="badge badge-idle">未采集</span>
-      </div>
-      <div id="status-xk" class="status-box">等待自动识别选课会话…</div>
-      <div class="progress-wrap hidden" id="progress-xk-wrap">
-        <div class="progress-bar" id="progress-xk-bar"></div>
-      </div>
-      <div class="btn-row">
-        <button id="btn-open-xk" class="btn btn-secondary">打开选课页</button>
-        <button id="btn-fetch-xk" class="btn btn-primary" disabled>一键拉取课表与方案</button>
-      </div>
-    </section>
+        <div id="status-xk" class="status-line">等待自动识别选课会话…</div>
+        <div class="progress-track hidden" id="progress-xk-wrap">
+          <div class="progress-fill" id="progress-xk-bar"></div>
+        </div>
+        <div class="actions">
+          <button id="btn-open-xk" class="btn btn-outlined">打开选课页</button>
+          <button id="btn-fetch-xk" class="btn btn-filled" disabled>一键拉取课表与方案</button>
+        </div>
+      </section>
 
-    <!-- Step 3: 2+X 方案审核表 -->
-    <section class="card" id="card-audit">
-      <div class="card-head">
-        <div class="step-title">
-          <span class="step-num">3</span>
-          <h2>2+X 方案审核表</h2>
+      <!-- Step 3: 2+X 方案审核表 -->
+      <section class="step-row" id="card-audit">
+        <div class="row-head">
+          <div class="step-title">
+            <span class="step-index">3</span>
+            <h2>2+X 方案审核表</h2>
+          </div>
+          <span id="badge-audit" class="chip chip-idle">未采集</span>
         </div>
-        <span id="badge-audit" class="badge badge-idle">未采集</span>
-      </div>
-      <p class="hint">复旦 ehall → 培养方案完成情况 → 2+X方案审核</p>
-      <div id="status-audit" class="status-box">尚未提取 2+X 审核表</div>
-      <div class="btn-row">
-        <button id="btn-open-ehall" class="btn btn-secondary">打开 ehall</button>
-        <button id="btn-extract-audit" class="btn btn-primary">提取当前页审核表</button>
-      </div>
-    </section>
+        <p class="path-hint">复旦 ehall → 培养方案完成情况 → 2+X方案审核</p>
+        <div id="status-audit" class="status-line">尚未提取 2+X 审核表</div>
+        <div class="actions">
+          <button id="btn-open-ehall" class="btn btn-outlined">打开 ehall</button>
+          <button id="btn-extract-audit" class="btn btn-filled">提取当前页审核表</button>
+        </div>
+      </section>
 
-    <!-- Step 4: 导出数据 -->
-    <section class="card card-export" id="card-export">
-      <div class="card-head">
-        <div class="step-title">
-          <span class="step-num step-num-lg">4</span>
-          <h2 class="export-heading">导出原始采集数据 CSV</h2>
+      <!-- Step 4: 导出数据 -->
+      <section class="step-row step-export" id="card-export">
+        <div class="row-head">
+          <div class="step-title">
+            <span class="step-index step-index-strong">4</span>
+            <h2 class="export-heading">导出原始采集数据 CSV</h2>
+          </div>
         </div>
-      </div>
-      <div class="btn-row">
-        <button id="btn-raw-all" class="btn btn-accent">一键导出</button>
-      </div>
-    </section>
-  </main>
+        <div class="actions">
+          <button id="btn-raw-all" class="btn btn-export-main">一键导出</button>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>
