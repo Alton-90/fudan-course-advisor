@@ -98,9 +98,19 @@ async function fetchJsonInTab(tabId, url, fetchOptions = {}) {
     args: [url, fetchOptions],
     func: async (reqUrl, opts) => {
       try {
+        // 对请求头做大小写不敏感去重，避免 Content-Type/Accept 重复拼接触发服务端 403
+        const normHeaders = {};
+        const seenLower = new Set();
+        for (const [k, v] of Object.entries(opts.headers || {})) {
+          const lk = k.toLowerCase();
+          if (seenLower.has(lk)) continue;
+          seenLower.add(lk);
+          normHeaders[k] = v;
+        }
         const resp = await fetch(reqUrl, {
           credentials: "include",
           ...opts,
+          headers: normHeaders,
         });
         const text = await resp.text();
         let data = null;
@@ -109,9 +119,22 @@ async function fetchJsonInTab(tabId, url, fetchOptions = {}) {
         } catch {
           // 非 JSON 响应交由调用方处理
         }
-        return { ok: resp.ok, status: resp.status, data, text: text.slice(0, 300) };
+        const respHeaders = {};
+        for (const key of ["server", "www-authenticate", "content-type", "x-powered-by"]) {
+          const val = resp.headers.get(key);
+          if (val) respHeaders[key] = val;
+        }
+        return {
+          ok: resp.ok,
+          status: resp.status,
+          data,
+          text: text.slice(0, 300),
+          pageUrl: window.location.href,
+          sentHeaderKeys: Object.keys(normHeaders),
+          respHeaders,
+        };
       } catch (err) {
-        return { ok: false, status: 0, error: String(err) };
+        return { ok: false, status: 0, error: String(err), pageUrl: window.location.href };
       }
     },
   });
@@ -123,8 +146,17 @@ async function fetchJsonInTab(tabId, url, fetchOptions = {}) {
     throw new Error(res.error);
   }
   if (!res.ok) {
-    const detail = res.text ? ` (${res.text.slice(0, 140)})` : "";
-    throw new Error(`HTTP ${res.status}${detail}`);
+    const diag = [
+      res.text ? `body=${res.text.slice(0, 120)}` : "empty-body",
+      res.sentHeaderKeys ? `reqHeaders=[${res.sentHeaderKeys.join(",")}]` : "",
+      res.respHeaders && Object.keys(res.respHeaders).length
+        ? `respHeaders=${JSON.stringify(res.respHeaders)}`
+        : "",
+      res.pageUrl ? `page=${res.pageUrl}` : "",
+    ]
+      .filter(Boolean)
+      .join(" | ");
+    throw new Error(`HTTP ${res.status} (${diag})`);
   }
   if (res.data === null) {
     throw new Error(`返回非 JSON 内容：${res.text}`);
