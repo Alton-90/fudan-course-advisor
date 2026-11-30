@@ -123,7 +123,8 @@ async function fetchJsonInTab(tabId, url, fetchOptions = {}) {
     throw new Error(res.error);
   }
   if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+    const detail = res.text ? ` (${res.text.slice(0, 140)})` : "";
+    throw new Error(`HTTP ${res.status}${detail}`);
   }
   if (res.data === null) {
     throw new Error(`返回非 JSON 内容：${res.text}`);
@@ -202,14 +203,17 @@ async function fetchCePage(tabId, baseObj, salt, pageIndex, pageSize, maxRetries
   const encBody = encryptCePayload(reqObj, salt);
 
   let lastErr = null;
+  const mergedHeaders = {
+    accept: "application/json",
+    "content-type": "application/json; charset=utf-8",
+    ...(capturedState.ceWebHeaders || {}),
+    ...(capturedState.ceHeaders || {}),
+  };
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       const data = await fetchJsonInTab(tabId, CE_API_URL, {
         method: "POST",
-        headers: {
-          accept: "application/json",
-          "content-type": "application/json; charset=utf-8",
-        },
+        headers: mergedHeaders,
         body: encBody,
       });
       if (!data.Success) {

@@ -49,15 +49,48 @@ chrome.webRequest.onBeforeSendHeaders.addListener(
   ["requestHeaders"]
 );
 
+// 监听评教接口请求头作为双保险（捕获 Authorization / Token / X-* 等自定义头）
+chrome.webRequest.onBeforeSendHeaders.addListener(
+  (details) => {
+    const headers = {};
+    const skip = new Set([
+      "cookie",
+      "origin",
+      "referer",
+      "host",
+      "content-length",
+      "user-agent",
+      "accept-encoding",
+      "accept-language",
+      "connection",
+    ]);
+    for (const h of details.requestHeaders || []) {
+      const lower = (h.name || "").toLowerCase();
+      if (!skip.has(lower) && !lower.startsWith("sec-") && h.value) {
+        headers[h.name] = h.value;
+      }
+    }
+    if (Object.keys(headers).length > 0) {
+      mergeCapturedState({ ceWebHeaders: headers }).catch(() => {});
+    }
+  },
+  { urls: ["https://ce.fudan.edu.cn/stat/*"] },
+  ["requestHeaders"]
+);
+
 // 接收内容脚本上报的捕获信息
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (!message || !message.type) return;
 
   if (message.type === "FCA_CE_PAYLOAD_CAPTURED") {
-    mergeCapturedState({
+    const patch = {
       ceRawPayload: message.rawPayload,
       ceCapturedAt: new Date().toISOString(),
-    })
+    };
+    if (message.headers && Object.keys(message.headers).length > 0) {
+      patch.ceHeaders = message.headers;
+    }
+    mergeCapturedState(patch)
       .then((state) => sendResponse({ ok: true, state }))
       .catch((err) => sendResponse({ ok: false, error: String(err) }));
     return true;
