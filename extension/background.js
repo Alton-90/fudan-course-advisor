@@ -1,0 +1,84 @@
+/**
+ * 扩展后台 Service Worker：
+ * 1. 点击工具栏图标时打开浏览器右侧 Side Panel；
+ * 2. 通过 webRequest 静默捕获 xk.fudan.edu.cn 发出的 Authorization 请求头（免手动 F12 抓包）；
+ * 3. 中转内容脚本捕获到的评教加密负载（raw_payload）与选课上下文（studentId/turnId/token）。
+ */
+
+const CAPTURED_STATE_KEY = "fca_captured_state";
+
+// 点击扩展图标自动打开右侧边栏
+chrome.sidePanel
+  .setPanelBehavior({ openPanelOnActionClick: true })
+  .catch((err) => console.error("setPanelBehavior 失败:", err));
+
+async function mergeCapturedState(patch) {
+  const prevObj = await chrome.storage.local.get(CAPTURED_STATE_KEY);
+  const prev = prevObj[CAPTURED_STATE_KEY] || {};
+  const next = {
+    ...prev,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  };
+  await chrome.storage.local.set({ [CAPTURED_STATE_KEY]: next });
+  chrome.runtime.sendMessage({ type: "FCA_STATE_UPDATED", state: next }).catch(() => {});
+  return next;
+}
+
+// 静默监听选课系统 API 请求头，自动提取 Authorization JWT Token
+chrome.webRequest.onBeforeSendHeaders.addListener(
+  (details) => {
+    const headers = details.requestHeaders || [];
+    const authHeader = headers.find((h) => h.name.toLowerCase() === "authorization");
+    if (authHeader && authHeader.value) {
+      const patch = { xkAuthorization: authHeader.value };
+      // 顺便从 API URL 中尝试提取 studentId / turnId
+      const mQuery = details.url.match(/query-lesson\/(\d+)\/(\d+)/);
+      const mPlan = details.url.match(/(?:major-plan|selected-lessons)\/(\d+)\/(\d+)/);
+      if (mQuery) {
+        patch.xkStudentId = Number(mQuery[1]);
+        patch.xkTurnId = Number(mQuery[2]);
+      } else if (mPlan) {
+        patch.xkTurnId = Number(mPlan[1]);
+        patch.xkStudentId = Number(mPlan[2]);
+      }
+      mergeCapturedState(patch).catch(() => {});
+    }
+  },
+  { urls: ["https://xk.fudan.edu.cn/api/*"] },
+  ["requestHeaders"]
+);
+
+// 接收内容脚本上报的捕获信息
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (!message || !message.type) return;
+
+  if (message.type === "FCA_CE_PAYLOAD_CAPTURED") {
+    mergeCapturedState({
+      ceRawPayload: message.rawPayload,
+      ceCapturedAt: new Date().toISOString(),
+    })
+      .then((state) => sendResponse({ ok: true, state }))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+
+  if (message.type === "FCA_XK_CONTEXT_CAPTURED") {
+    const patch = {};
+    if (message.studentId) patch.xkStudentId = Number(message.studentId);
+    if (message.turnId) patch.xkTurnId = Number(message.turnId);
+    if (message.authorization) patch.xkAuthorization = message.authorization;
+    mergeCapturedState(patch)
+      .then((state) => sendResponse({ ok: true, state }))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+
+  if (message.type === "FCA_GET_CAPTURED_STATE") {
+    chrome.storage.local
+      .get(CAPTURED_STATE_KEY)
+      .then((res) => sendResponse({ ok: true, state: res[CAPTURED_STATE_KEY] || {} }))
+      .catch((err) => sendResponse({ ok: false, error: String(err) }));
+    return true;
+  }
+});
